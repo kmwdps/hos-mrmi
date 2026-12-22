@@ -364,3 +364,7 @@ dialog.wide { width: min(980px, 96vw); }
   .top .spacer { display: none; }
   #status { flex-shrink: 0; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+.danger { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border: 1px solid #fecaca; background: #fef2f2; border-radius: 12px; padding: 12px; margin-top: 8px; }
+.danger > div { flex: 1 1 260px; }
+.btn.dangerbtn { background: #dc2626; color: #fff; border-color: #dc2626; font-weight: 700; }

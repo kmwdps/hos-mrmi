@@ -30,6 +30,7 @@ async function openDemo(pin, onData, onStatus, onSettings, onLog) {
     update: async (no, patch) => { const m = read(); Object.assign(m[no], patch, { updatedAt: Date.now() }); write(m); },
     move: async (no, mv, patch) => { const m = read(); m[no].moves.push(mv); Object.assign(m[no], patch, { updatedAt: Date.now() }); write(m); },
     remove: async (no) => { const m = read(); delete m[no]; write(m); },
+    clearPatients: async () => write({}),
     addLog: async (e) => { const m = readL(); m[e.id] = e; writeL(m); },
     updateLog: async (id, patch) => { const m = readL(); Object.assign(m[id], patch); writeL(m); },
     removeLog: async (id) => { const m = readL(); delete m[id]; writeL(m); },
@@ -76,6 +77,16 @@ async function openFirebase(pin, onData, onStatus, onSettings, onLog) {
     update: (no, patch) => fs.updateDoc(ref(no), { ...patch, updatedAt: Date.now() }),
     move: (no, mv, patch) => fs.updateDoc(ref(no), { ...patch, moves: fs.arrayUnion(mv), updatedAt: Date.now() }),
     remove: (no) => fs.deleteDoc(ref(no)),
+    // ลบผู้ป่วยทั้งหมดของ PIN นี้ (batch ละ ≤ 450)
+    clearPatients: async () => {
+      const snap = await fs.getDocs(col);
+      for (let i = 0; i < snap.docs.length; i += 450) {
+        const b = fs.writeBatch(db);
+        snap.docs.slice(i, i + 450).forEach((d) => b.delete(d.ref));
+        await b.commit();
+      }
+      return snap.size;
+    },
     addLog: (e) => fs.setDoc(lref(e.id), e),
     updateLog: (id, patch) => fs.updateDoc(lref(id), patch),
     removeLog: (id) => fs.deleteDoc(lref(id)),

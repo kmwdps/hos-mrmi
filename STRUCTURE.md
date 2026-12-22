@@ -78,6 +78,7 @@ events/{PIN}/settings/capacity
 | bed capacity | settings doc keys: `or`, `postop`, `icu`, `burn`, `ward_<Name>` = max; `pre_<key>` = existing (non-drill) patients; used = pre + drill patients there; free = max − used |
 | event log | `events/{PIN}/log/{id}` = `{id, at, text, createdAt}`; Log event tab adds/edits/deletes, newest first; separate CSV export |
 | hospital capability | `settings/capacity.hospital` = `{name, total, table:[{name, wards, beds, sp, res, inh, home, custom?}], sec:{ed, or, postop, icu, burn, rad, heli, preh, other}}`; headings copied from MRMI Provider Course Table III (Major City University Hospital) and its section list up to "Other resources"; values blank for each hospital to fill; arrays so whole-object saves replace cleanly |
+| clear all patients | button at the bottom of the "ศักยภาพ รพ." dialog; confirm() then prompt() that must equal the PIN; `store.clearPatients()` batch-deletes `events/{PIN}/patients/*`; capability, bed settings and event log are kept |
 | list order in a tab | newest arrival to that point (`locAt` desc) on top |
 | ER in / ER out (export) | time of first move into ER / time of the next move after it |
 

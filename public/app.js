@@ -654,3 +654,20 @@ function toast(msg) {
 }
 // Enter ในช่องตาราง = ไปช่องถัดไป ไม่ปิดหน้าต่าง
 $('#cap-form').addEventListener('submit', (e) => e.preventDefault());
+
+/* ---------------- clear all patients (ยืนยัน 2 ชั้น) ---------------- */
+$('#btn-clear').onclick = async () => {
+  const pin = localStorage.getItem('mrmi-pin') || '';
+  const n = Object.keys(patients).length;
+  if (!n) return toast('ไม่มีข้อมูลผู้ป่วยให้ลบ');
+  if (!confirm(`ลบผู้ป่วยทั้งหมด ${n} คน ใน PIN ${pin}?\n\nกู้คืนไม่ได้ · ทุกเครื่องที่ใช้ PIN นี้จะเห็นข้อมูลหายด้วย\nแนะนำกด Export log เก็บไว้ก่อน\n\nกด OK เพื่อไปขั้นยืนยัน`)) return;
+  const typed = prompt(`ยืนยันอีกครั้ง: พิมพ์ PIN "${pin}" เพื่อลบผู้ป่วยทั้งหมด ${n} คน`);
+  if (typed === null) return;
+  if (typed.trim() !== pin) return alert('PIN ไม่ตรง — ไม่ได้ลบอะไร');
+  try {
+    await store.clearPatients();
+    openNo = null;
+    if ($('#det-dlg').open) $('#det-dlg').close();
+    toast(`ลบผู้ป่วยทั้งหมด ${n} คนแล้ว`);
+  } catch (err) { console.error(err); toast('ลบไม่สำเร็จ: ' + (err.code || err.message)); }
+};
