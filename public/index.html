@@ -33,7 +33,15 @@
     <div class="spacer"></div>
     <button id="btn-cap" class="btn ghost"><span class="lg">ศักยภาพ </span>รพ.</button>
     <button id="btn-export" class="btn ghost">Export<span class="lg"> log</span></button>
-    <button id="btn-exit" class="btn ghost">ออก</button>
+    <div class="menu-wrap">
+      <button id="btn-menu" class="btn ghost" aria-haspopup="true" aria-expanded="false">Menu ▾</button>
+      <div id="menu" class="menu" hidden>
+        <button id="btn-exit">ออก</button>
+        <hr>
+        <button id="btn-clear" class="red">Clear Patient Data<small>ลบผู้ป่วยทั้งหมดใน PIN นี้</small></button>
+        <button id="btn-clear-all" class="red">Clear All Data<small>ลบทุกอย่างใน PIN นี้: ผู้ป่วย, Log event, เตียง, ศักยภาพ รพ.</small></button>
+      </div>
+    </div>
   </header>
   <nav id="tabs" class="tabs"></nav>
   <main id="main"></main>
@@ -98,10 +106,6 @@
     </div>
     <p class="muted small">ทุกเครื่องเห็นเหมือนกัน · บันทึกอัตโนมัติเมื่อพิมพ์เสร็จ · หัวข้อตาม MRMI Provider Course (Table III)</p>
     <div id="cap-body"></div>
-    <div class="danger">
-      <div><b>Clear All Patient Data</b><div class="muted small">ลบผู้ป่วยทั้งหมดใน PIN นี้ (กู้คืนไม่ได้) · ศักยภาพ รพ., จำนวนเตียง และ Log event ยังอยู่</div></div>
-      <button type="button" class="btn dangerbtn" id="btn-clear">Clear All Patient Data</button>
-    </div>
   </form>
 </dialog>
 

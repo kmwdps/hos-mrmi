@@ -31,6 +31,7 @@ async function openDemo(pin, onData, onStatus, onSettings, onLog) {
     move: async (no, mv, patch) => { const m = read(); m[no].moves.push(mv); Object.assign(m[no], patch, { updatedAt: Date.now() }); write(m); },
     remove: async (no) => { const m = read(); delete m[no]; write(m); },
     clearPatients: async () => write({}),
+    clearAll: async () => { write({}); writeL({}); localStorage.removeItem(skey); bc.postMessage(1); onSettings({}); },
     addLog: async (e) => { const m = readL(); m[e.id] = e; writeL(m); },
     updateLog: async (id, patch) => { const m = readL(); Object.assign(m[id], patch); writeL(m); },
     removeLog: async (id) => { const m = readL(); delete m[id]; writeL(m); },
@@ -96,6 +97,16 @@ async function openFirebase(pin, onData, onStatus, onSettings, onLog) {
         await b.commit();
       }
       return snap.size;
+    },
+    // ลบทุกอย่างของ PIN นี้: ผู้ป่วย, log, settings
+    clearAll: async () => {
+      const refs = [];
+      for (const c of [col, lcol, fs.collection(db, 'events', pin, 'settings')]) (await fs.getDocs(c)).forEach((d) => refs.push(d.ref));
+      for (let i = 0; i < refs.length; i += 450) {
+        const b = fs.writeBatch(db);
+        refs.slice(i, i + 450).forEach((r) => b.delete(r));
+        await b.commit();
+      }
     },
     addLog: (e) => fs.setDoc(lref(e.id), e),
     updateLog: (id, patch) => fs.updateDoc(lref(id), patch),

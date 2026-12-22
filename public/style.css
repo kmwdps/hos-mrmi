@@ -370,3 +370,13 @@ dialog.wide { width: min(980px, 96vw); }
 .btn.dangerbtn { background: #dc2626; color: #fff; border-color: #dc2626; font-weight: 700; }
 .captable td:first-child { padding: 2px; }
 .captable .spname { text-align: left; font-weight: 600; min-width: 130px; }
+
+/* Menu */
+.menu-wrap { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; min-width: 260px; display: grid; }
+.menu button { font: inherit; text-align: left; background: none; border: 0; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: var(--ink); display: grid; }
+.menu button:hover { background: #f3f4f6; }
+.menu button.red { color: var(--t1); font-weight: 600; }
+.menu button small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+@media (max-width: 600px) { #btn-menu { font-size: 13px; padding: 6px 8px; } }

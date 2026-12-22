@@ -663,19 +663,42 @@ function toast(msg) {
 // Enter ในช่องตาราง = ไปช่องถัดไป ไม่ปิดหน้าต่าง
 $('#cap-form').addEventListener('submit', (e) => e.preventDefault());
 
-/* ---------------- clear all patients (ยืนยัน 2 ชั้น) ---------------- */
-$('#btn-clear').onclick = async () => {
+/* ---------------- Menu: ออก / Clear (ยืนยัน 2 ชั้น) ---------------- */
+const menu = $('#menu');
+const setMenu = (open) => { menu.hidden = !open; $('#btn-menu').setAttribute('aria-expanded', open); };
+$('#btn-menu').onclick = (e) => { e.stopPropagation(); setMenu(menu.hidden); };
+document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('.menu-wrap')) setMenu(false); });
+menu.addEventListener('click', () => setMenu(false));
+
+// ขั้น 1: confirm, ขั้น 2: พิมพ์ PIN ให้ตรง
+function confirmTwice(what) {
   const pin = localStorage.getItem('mrmi-pin') || '';
+  if (!confirm(`${what}\n\nPIN ${pin} · กู้คืนไม่ได้ · ทุกเครื่องที่ใช้ PIN นี้จะเห็นข้อมูลหายด้วย\nแนะนำกด Export log เก็บไว้ก่อน\n\nกด OK เพื่อไปขั้นยืนยัน`)) return false;
+  const typed = prompt(`ยืนยันอีกครั้ง: พิมพ์ PIN "${pin}" เพื่อ${what}`);
+  if (typed === null) return false;
+  if (typed.trim() !== pin) { alert('PIN ไม่ตรง — ไม่ได้ลบอะไร'); return false; }
+  return true;
+}
+function afterClear(msg) {
+  openNo = null;
+  if ($('#det-dlg').open) $('#det-dlg').close();
+  if ($('#cap-dlg').open) $('#cap-dlg').close();
+  toast(msg);
+}
+$('#btn-clear').onclick = async () => {
   const n = Object.keys(patients).length;
   if (!n) return toast('ไม่มีข้อมูลผู้ป่วยให้ลบ');
-  if (!confirm(`ลบผู้ป่วยทั้งหมด ${n} คน ใน PIN ${pin}?\n\nกู้คืนไม่ได้ · ทุกเครื่องที่ใช้ PIN นี้จะเห็นข้อมูลหายด้วย\nแนะนำกด Export log เก็บไว้ก่อน\n\nกด OK เพื่อไปขั้นยืนยัน`)) return;
-  const typed = prompt(`ยืนยันอีกครั้ง: พิมพ์ PIN "${pin}" เพื่อลบผู้ป่วยทั้งหมด ${n} คน`);
-  if (typed === null) return;
-  if (typed.trim() !== pin) return alert('PIN ไม่ตรง — ไม่ได้ลบอะไร');
+  if (!confirmTwice(`ลบผู้ป่วยทั้งหมด ${n} คน`)) return;
+  try { await store.clearPatients(); afterClear(`ลบผู้ป่วยทั้งหมด ${n} คนแล้ว`); }
+  catch (err) { console.error(err); toast('ลบไม่สำเร็จ: ' + (err.code || err.message)); }
+};
+$('#btn-clear-all').onclick = async () => {
+  const n = Object.keys(patients).length;
+  if (!confirmTwice(`ลบข้อมูลทั้งหมด (ผู้ป่วย ${n} คน, Log event ${logs.length} รายการ, จำนวนเตียง, ศักยภาพ รพ.)`)) return;
   try {
-    await store.clearPatients();
-    openNo = null;
-    if ($('#det-dlg').open) $('#det-dlg').close();
-    toast(`ลบผู้ป่วยทั้งหมด ${n} คนแล้ว`);
+    await store.clearAll();
+    cap = {}; logs = []; lastCap = '';
+    showHosp(); render();
+    afterClear('ลบข้อมูลทั้งหมดของ PIN นี้แล้ว');
   } catch (err) { console.error(err); toast('ลบไม่สำเร็จ: ' + (err.code || err.message)); }
 };
