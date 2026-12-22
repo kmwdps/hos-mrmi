@@ -24,7 +24,7 @@ MRMI = Mass casualty / Major incident drill (hospital disaster drill). This weba
     - Dx, re-triage, editable timeline, delete.
   - **Lists:** newest arrival to a point is shown top-left.
   - **Beds:** OR, Post-op, ICU, Burn and each sub-ward each have max beds plus existing (pre-drill) patients. Free beds = max − existing − drill patients − bookings.
-  - **Summary:** fits one screen on iPad landscape and desktop, with MI / non-MI splits everywhere.
+  - **Summary:** fits one screen on iPad landscape and desktop, with MI / non-MI splits everywhere. The free-bed label column is wide enough for "Burn unit" (it used to overlap the number).
   - **Hospital capability dialog ("ศักยภาพ รพ."):**
     - Specialty table based on MRMI Provider Course Table III. Every row can be renamed, added or deleted.
     - Text sections from Emergency department to Other resources.
@@ -43,7 +43,7 @@ MRMI = Mass casualty / Major incident drill (hospital disaster drill). This weba
   - Offline-then-reconnect.
   - CSV download on iPad.
   - Load under real drill traffic.
-- **Blocked / waiting on:** decision by the user whether to switch Firebase to the Blaze (pay-as-you-go) plan before the drill. See Watch Out.
+- **Blocked / waiting on:** none. The user checked Firebase usage on 2026-12-22 evening and the free plan looks sufficient, so Blaze is not needed for now (see Key Decisions).
 
 ## Where Things Are
 - **Code / repo:** https://github.com/kmwdps/hos-mrmi, branch `main`. Local copy at `/Users/kmw/Documents/app-coding/hos-mrmi`.
@@ -93,12 +93,19 @@ MRMI = Mass casualty / Major incident drill (hospital disaster drill). This weba
   - Read-only is by UI only. Enforcing it would need separate view and edit codes plus new rules. Deferred.
 - **Clear actions need two confirmations** (OK, then type the PIN). They live in the header Menu.
 - **Times are shown and entered as HH:MM only.** Stored as epoch ms. A time more than 1 hour in the future is treated as the previous day.
+- **Stay on the free Spark plan for the 2026-12-23 drill.**
+  - Reason: Firebase console → Usage on 2026-12-22 evening, about 4 hours into the quota day that covers the drill, showed 3.2k of 50k reads, 549 of 20k writes and 25 of 20k deletes. That leaves ~46.8k reads against an estimated 30–35k for the drill.
+  - Rejected for now: Blaze (pay-as-you-go). It keeps the same free amounts and bills only beyond them, but needs a card. The user can switch any time in the console. Set a budget alert if so, which warns only and does not cap spending.
 - **Firestore region Singapore** (the user's choice over Bangkok). Gemini and Analytics are disabled on the project.
 
 ## Watch Out / Do Not
 - **Free-plan (Spark) quotas are daily:** 50,000 reads, 20,000 writes, 20,000 deletes.
   - The daily reset is midnight US Pacific time. In December that is **15:00 Thai time**, so the whole 2026-12-23 drill (09:30–14:00) falls in one quota day. That day started at 15:00 on 2026-12-22.
   - Every write is read once by every device open on that PIN, and RMC screens count on every PIN they watch.
+  - Writes count 1 per saved change: register, move, Dx, re-triage, a booking, a log entry, each ＋/− tap on a bed count, each capability field. Deletes are counted separately. Estimate for the drill: ~1,000–1,400 writes for 200 patients, under ~2,000 in all.
+  - Each write is then read once by every device open on that PIN, so reads, not writes, run out first.
+  - Set bed counts by typing the number instead of tapping ＋ many times, and do it before the drill starts.
+  - Hosting downloads are 10 GB per month (not per day); 8.7 MB was used by 2026-12-22.
   - My estimate for 3 PINs × ~13 devices × <200 patients is ~30–35k reads. This is an estimate, not measured.
   - If the quota is exceeded, devices keep working locally but stop syncing until the reset.
   - Mitigations: one PIN per hospital, and watch Firebase console → Firestore → Usage during the drill. Or switch to Blaze, which needs the user to add a card.
@@ -144,6 +151,8 @@ MRMI = Mass casualty / Major incident drill (hospital disaster drill). This weba
 - **Header Menu:** exit, Clear Patient Data, Clear All Data, each with two-step confirmation.
 - **Bed booking:** for OR, Post-op, ICU and Burn unit.
 - **Two-step patient move.**
+- **Late fixes:** HSG renamed to HCG (the user's correction); plan status moved from the tab row to the header after the hospital name; free-bed label column widened on the summary.
+- **Quota check:** reviewed the Firebase usage screenshot with the user; staying on Spark.
 
 **Decisions & why:** recorded in Key Decisions above.
 
