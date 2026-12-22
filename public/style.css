@@ -425,3 +425,6 @@ dialog.wide { width: min(980px, 96vw); }
   .top { flex-wrap: wrap; }
   .planhdr { order: 10; flex-basis: 100%; }
 }
+/* เตียงว่าง: ชื่อจุดยาว (Burn unit) ไม่ทับตัวเลข */
+.bedrow b { width: auto; min-width: 92px; flex-shrink: 0; }
+.bedsplit { margin-left: 104px !important; }
