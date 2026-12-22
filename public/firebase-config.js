@@ -1,10 +1,9 @@
-// วางค่าจาก Firebase Console > Project settings > Your apps > Web app
-// ถ้ายังเป็น "YOUR_..." แอปจะทำงานในโหมด DEMO (เก็บในเครื่องนี้เท่านั้น)
+// Firebase web config (ไม่ใช่ความลับ — การเข้าถึงข้อมูลคุมด้วย firestore.rules)
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT",
-  storageBucket: "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyCcZgvYBCbQcRQv2hhnzGV3Qanbx1ulsYs",
+  authDomain: "hos-mrmi.firebaseapp.com",
+  projectId: "hos-mrmi",
+  storageBucket: "hos-mrmi.firebasestorage.app",
+  messagingSenderId: "175925874525",
+  appId: "1:175925874525:web:7c5d832c194b0f19cfe2b4"
 };
