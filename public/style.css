@@ -69,6 +69,24 @@ input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .tab.on .l { color: #ccc; }
 
+.tab .n small { font-size: 16px; font-weight: 600; opacity: .7; }
+.tab .cap { display: block; font-size: 13px; font-weight: 700; margin-top: 2px; }
+.cap.ok, .capnum.ok { color: #15803d; }
+.cap.full, .capnum.full { color: #b45309; }
+.cap.over, .capnum.over { color: var(--t1); }
+.tab.on .cap.ok { color: #86efac; }
+.tab.on .cap.full { color: #fcd34d; }
+.tab.on .cap.over { color: #fca5a5; }
+.capbar {
+  display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; flex-wrap: wrap;
+}
+.capnum { font-size: 26px; font-weight: 800; }
+.capbar .btn { min-width: 48px; font-size: 22px; font-weight: 700; }
+.capbar .capval { min-width: 64px; }
+.bedrow { display: flex; align-items: baseline; gap: 12px; font-size: 18px; }
+.bedrow b { width: 48px; }
+
 /* list */
 main { padding: 14px 14px 110px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }

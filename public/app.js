@@ -50,6 +50,16 @@ const countBy = (ps, fn) => {
   return LOCS.filter((l) => m[l.id]).map((l) => `<span><b>${m[l.id]}</b> ${l.label}</span>`).join('') || '<span class="muted">—</span>';
 };
 
+const CAP_LOCS = ['or', 'icu'];
+let cap = {}; // { or: 4, icu: 6 } แชร์ทุกเครื่องผ่าน settings/capacity
+function capInfo(id, all) {
+  const max = Number(cap[id]) || 0;
+  const used = all.filter((p) => p.loc === id).length;
+  return { max, used, free: max - used };
+}
+const freeText = (c) => (c.free > 0 ? `ว่าง ${c.free}` : c.free === 0 ? 'เต็ม' : `เกิน ${-c.free}`);
+const freeCls = (c) => (c.free > 0 ? 'ok' : c.free === 0 ? 'full' : 'over');
+
 let store = null;
 let patients = {};
 let tab = 'triage';
@@ -68,7 +78,7 @@ $('#pin-form').addEventListener('submit', async (e) => {
   $('#app').hidden = false;
   $('#event-label').textContent = `· PIN ${pin}`;
   try {
-    store = await openEvent(pin, onData, onStatus);
+    store = await openEvent(pin, onData, onStatus, (v) => { cap = v || {}; render(); });
   } catch (err) {
     console.error(err);
     onStatus('error');
@@ -97,6 +107,11 @@ function render() {
   const tabs = LOCS.map((l) => {
     const ps = all.filter((p) => p.loc === l.id);
     const dots = [1, 2, 3, 4].map((t) => ps.filter((p) => p.triage == t).map(() => `<i class="t${t}"></i>`).join('')).join('');
+    const c = CAP_LOCS.includes(l.id) ? capInfo(l.id, all) : null;
+    if (c && c.max) {
+      return `<button class="tab ${tab === l.id ? 'on' : ''}" data-tab="${l.id}">
+        <span class="n">${ps.length}<small>/${c.max}</small></span><span class="l">${l.label}</span><span class="cap ${freeCls(c)}">${freeText(c)}</span></button>`;
+    }
     return `<button class="tab ${tab === l.id ? 'on' : ''}" data-tab="${l.id}">
       <span class="n">${ps.length}</span><span class="l">${l.label}</span><span class="dots">${ps.length <= 20 ? dots : ''}</span></button>`;
   });
@@ -107,9 +122,23 @@ function render() {
 
   const ps = all.filter((p) => p.loc === tab)
     .sort((a, b) => (a.triage - b.triage) || (a.locAt - b.locAt) || cmpNo(a.no, b.no));
-  $('#main').innerHTML = ps.length
+  const bar = CAP_LOCS.includes(tab) ? capBar(tab, all) : '';
+  $('#main').innerHTML = bar + (ps.length
     ? `<div class="grid">${ps.map(card).join('')}</div>`
-    : `<div class="empty">ไม่มีผู้ป่วยใน ${LOC[tab].label}</div>`;
+    : `<div class="empty">ไม่มีผู้ป่วยใน ${LOC[tab].label}</div>`);
+}
+
+function capBar(id, all) {
+  const c = capInfo(id, all);
+  return `<div class="capbar">
+    <div class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : 'ยังไม่ตั้งจำนวนเตียง'}</div>
+    <div class="muted">${c.max ? `ใช้ ${c.used} / ${c.max} เตียง` : ''}</div>
+    <div class="spacer"></div>
+    <span class="muted">Max เตียง</span>
+    <button class="btn" data-cap="${id}" data-d="-1" aria-label="ลด">−</button>
+    <button class="btn capval" data-cap="${id}" data-set>${c.max}</button>
+    <button class="btn" data-cap="${id}" data-d="1" aria-label="เพิ่ม">＋</button>
+  </div>`;
 }
 
 function card(p) {
@@ -145,6 +174,12 @@ function renderSummary(all) {
   </table></div>
   <div class="stats">
     <div class="stat">
+      <div class="k">เตียงว่าง</div>
+      ${CAP_LOCS.map((id) => { const c = capInfo(id, all); return `<div class="bedrow"><b>${LOC[id].label}</b>
+        <span class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : '—'}</span>
+        <span class="muted">${c.max ? `ใช้ ${c.used}/${c.max}` : 'ตั้ง max ใน tab ' + LOC[id].label}</span></div>`; }).join('')}
+    </div>
+    <div class="stat">
       <div class="k">ผ่าน OR (สะสม)</div>
       <div class="v">${orPs.length}</div>
       <div class="by"><span class="muted">ตอนนี้อยู่:</span>${countBy(orPs, (p) => p.loc)}</div>
@@ -164,6 +199,22 @@ $('#tabs').addEventListener('click', (e) => {
   if (b) { tab = b.dataset.tab; render(); }
 });
 $('#main').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-cap]');
+  if (k) {
+    const id = k.dataset.cap;
+    let v = Number(cap[id]) || 0;
+    if (k.hasAttribute('data-set')) {
+      const s = prompt(`จำนวนเตียง ${LOC[id].label} สูงสุด`, v);
+      if (s === null) return;
+      v = parseInt(s, 10);
+      if (!Number.isFinite(v)) return;
+    } else v += Number(k.dataset.d);
+    v = Math.max(0, v);
+    cap = { ...cap, [id]: v };
+    render();
+    save(store.saveSettings({ [id]: v }));
+    return;
+  }
   const c = e.target.closest('.card, .pchip');
   if (c) openDetail(c.dataset.no);
 });

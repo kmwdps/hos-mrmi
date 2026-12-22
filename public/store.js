@@ -2,22 +2,26 @@ import { firebaseConfig } from './firebase-config.js';
 
 export const isDemo = !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('YOUR');
 
-// onData(patients[]), onStatus('online'|'offline'|'pending'|'demo'|'error')
-export function openEvent(pin, onData, onStatus) {
-  return isDemo ? openDemo(pin, onData, onStatus) : openFirebase(pin, onData, onStatus);
+// onData(patients[]), onStatus('online'|'offline'|'pending'|'demo'|'error'), onSettings({or, icu})
+export function openEvent(pin, onData, onStatus, onSettings) {
+  return isDemo ? openDemo(pin, onData, onStatus, onSettings) : openFirebase(pin, onData, onStatus, onSettings);
 }
 
 /* ---------- DEMO: localStorage + BroadcastChannel (realtime ข้าม tab ในเครื่องเดียว) ---------- */
-async function openDemo(pin, onData, onStatus) {
+async function openDemo(pin, onData, onStatus, onSettings) {
   const key = 'mrmi-demo-' + pin;
   const bc = new BroadcastChannel(key);
   const read = () => JSON.parse(localStorage.getItem(key) || '{}');
   const emit = (m) => onData(Object.values(m));
   const write = (m) => { localStorage.setItem(key, JSON.stringify(m)); bc.postMessage(1); emit(m); };
-  bc.onmessage = () => emit(read());
+  const skey = key + '-settings';
+  const readS = () => JSON.parse(localStorage.getItem(skey) || '{}');
+  bc.onmessage = () => { emit(read()); onSettings(readS()); };
   onStatus('demo');
   emit(read());
+  onSettings(readS());
   return {
+    saveSettings: async (patch) => { const v = { ...readS(), ...patch }; localStorage.setItem(skey, JSON.stringify(v)); bc.postMessage(1); onSettings(v); },
     create: async (p) => { const m = read(); m[p.no] = p; write(m); },
     update: async (no, patch) => { const m = read(); Object.assign(m[no], patch, { updatedAt: Date.now() }); write(m); },
     move: async (no, mv, patch) => { const m = read(); m[no].moves.push(mv); Object.assign(m[no], patch, { updatedAt: Date.now() }); write(m); },
@@ -29,7 +33,7 @@ async function openDemo(pin, onData, onStatus) {
 const V = '11.0.2';
 const base = `https://www.gstatic.com/firebasejs/${V}/`;
 
-async function openFirebase(pin, onData, onStatus) {
+async function openFirebase(pin, onData, onStatus, onSettings) {
   const [{ initializeApp }, { getAuth, signInAnonymously }, fs] = await Promise.all([
     import(base + 'firebase-app.js'),
     import(base + 'firebase-auth.js'),
@@ -50,9 +54,13 @@ async function openFirebase(pin, onData, onStatus) {
     onStatus(snap.metadata.hasPendingWrites ? 'pending' : snap.metadata.fromCache ? 'offline' : 'online');
   }, (err) => { console.error(err); onStatus('error'); });
 
+  const sref = fs.doc(db, 'events', pin, 'settings', 'capacity');
+  fs.onSnapshot(sref, (d) => onSettings(d.data() || {}), (err) => console.error(err));
+
   const ref = (no) => fs.doc(col, String(no));
   // ไม่ await ผลจาก server: ตอนออฟไลน์ write จะเข้าคิวแล้ว sync เอง
   return {
+    saveSettings: (patch) => fs.setDoc(sref, patch, { merge: true }),
     create: (p) => fs.setDoc(ref(p.no), p),
     update: (no, patch) => fs.updateDoc(ref(no), { ...patch, updatedAt: Date.now() }),
     move: (no, mv, patch) => fs.updateDoc(ref(no), { ...patch, moves: fs.arrayUnion(mv), updatedAt: Date.now() }),
