@@ -30,7 +30,7 @@
     <div class="title">MRMI <span id="event-label" class="muted"></span></div>
     <div id="status" class="status"></div>
     <div class="spacer"></div>
-    <button id="btn-export" class="btn ghost">Export</button>
+    <button id="btn-export" class="btn ghost">Export log</button>
     <button id="btn-exit" class="btn ghost">ออก</button>
   </header>
   <nav id="tabs" class="tabs"></nav>
@@ -68,7 +68,7 @@
     </div>
     <label class="field">เวลามาถึง
       <span class="row">
-        <input name="at" type="datetime-local">
+        <input name="at" type="time">
         <button type="button" class="btn ghost" data-now="at">Now</button>
       </span>
     </label>
@@ -81,14 +81,6 @@
   <div class="sheet" id="det"></div>
 </dialog>
 
-<!-- EXPORT -->
-<dialog id="exp-dlg">
-  <div class="sheet">
-    <div class="sheet-head"><h2>Export CSV</h2><button class="btn ghost" data-close>ปิด</button></div>
-    <button class="btn big" id="exp-patients">ผู้ป่วย (1 แถว/คน + เวลาถึงแต่ละจุด)</button>
-    <button class="btn big" id="exp-moves">Log การย้ายทั้งหมด</button>
-  </div>
-</dialog>
 
 <div id="toast" class="toast" hidden></div>
 

@@ -18,8 +18,18 @@ const STATUS = {
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const toInput = (ms) => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
-const fromInput = (v) => (v ? new Date(v).getTime() : NaN);
+const pad = (n) => String(n).padStart(2, '0');
+const toInput = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+// "HH:MM" -> timestamp บนวันเดียวกับ ref; ถ้าได้เวลาอนาคตเกิน 1 ชม. ถือว่าเป็นเมื่อวาน (ข้ามเที่ยงคืน)
+const fromInput = (v, ref = Date.now()) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(v || '');
+  if (!m) return NaN;
+  const d = new Date(ref);
+  d.setHours(+m[1], +m[2], 0, 0);
+  let t = d.getTime();
+  if (t - Date.now() > 3600000) t -= 86400000;
+  return t;
+};
 const hhmm = (ms) => new Date(ms).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 const ago = (ms) => {
   const m = Math.max(0, Math.floor((Date.now() - ms) / 60000));
@@ -234,7 +244,7 @@ function renderDetail() {
         <select id="dead-loc">${LOCS.filter((l) => !['dead', 'dc'].includes(l.id)).map((l) => `<option value="${l.id}" ${deathLoc(p) === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}</select>
       </label>` : ''}
       <span class="row small muted">เวลาย้าย:
-        <input id="move-at" type="datetime-local" value="${toInput(moveAt ?? Date.now())}" style="max-width:240px">
+        <input id="move-at" type="time" value="${toInput(moveAt ?? Date.now())}" style="max-width:160px">
         ${moveAt ? '<button class="btn ghost" id="move-now">Now</button>' : '<span>(อัตโนมัติ = ตอนกด, แตะเพื่อแก้)</span>'}
       </span>
     </div>
@@ -254,7 +264,7 @@ function renderDetail() {
       <summary>Timeline (${p.moves.length}) – แตะเวลาเพื่อแก้</summary>
       <div class="timeline" style="padding-top:8px">
         ${p.moves.map((m, i) => `<div class="ev"><span>${i === 0 ? 'มาถึง' : '→ ' + (LOC[m.to]?.label || m.to)}</span>
-          <input type="datetime-local" data-mi="${i}" value="${toInput(m.at)}"></div>`).join('')}
+          <input type="time" data-mi="${i}" value="${toInput(m.at)}"></div>`).join('')}
       </div>
     </details>
 
@@ -296,7 +306,7 @@ detEl.addEventListener('change', (e) => {
   else if (t.id === 'age') save(store.update(p.no, { age: t.value.trim() }));
   else if (t.id === 'move-at') moveAt = fromInput(t.value) || null;
   else if (t.dataset.mi != null) {
-    const at = fromInput(t.value);
+    const at = fromInput(t.value, p.moves[t.dataset.mi].at);
     if (!at) return;
     const moves = p.moves.map((m, i) => (i == t.dataset.mi ? { ...m, at } : m));
     save(store.update(p.no, { moves, locAt: moves[moves.length - 1].at }));
@@ -304,9 +314,7 @@ detEl.addEventListener('change', (e) => {
 });
 
 /* ---------------- export ---------------- */
-const expDlg = $('#exp-dlg');
-$('#btn-export').onclick = () => expDlg.showModal();
-const iso = (ms) => (ms ? toInput(ms).replace('T', ' ') : '');
+$('#btn-export').onclick = exportLog;
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 function download(name, rows) {
   const csv = '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
@@ -316,24 +324,21 @@ function download(name, rows) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-const stamp = () => toInput(Date.now()).replace(/[-:T]/g, '').slice(0, 12);
-const sorted = () => Object.values(patients).sort((a, b) => cmpNo(a.no, b.no));
-$('#exp-patients').onclick = () => {
-  const head = ['no', 'sex', 'age', 'triage', 'triage_color', 'current_location', 'dx', 'seen_er', 'went_or', 'dead', 'death_location', 'arrival',
-    ...LOCS.filter((l) => l.id !== 'triage').map((l) => `first_${l.id}`)];
-  const rows = sorted().map((p) => {
-    const first = (id) => p.moves.find((m, i) => i > 0 && m.to === id)?.at;
-    return [p.no, p.sex, p.age, p.triage, TRI[p.triage], LOC[p.loc]?.label, p.dx, seenER(p) ? 1 : 0, wentOR(p) ? 1 : 0, isDead(p) ? 1 : 0, isDead(p) ? LOC[deathLoc(p)]?.label : '', iso(p.moves[0]?.at),
-      ...LOCS.filter((l) => l.id !== 'triage').map((l) => iso(first(l.id)))];
+const hm = (ms) => (ms ? toInput(ms) : '');
+// 1 แถว/เคส: สี, มากี่โมง, เข้า-ออก ER, ไปไหนมาบ้าง
+function exportLog() {
+  const head = ['No', 'สี', 'เพศ', 'อายุ', 'Dx', 'มาถึง', 'เข้า ER', 'ออก ER', 'ผ่าน OR', 'ตอนนี้อยู่', 'เสียชีวิตที่', 'เส้นทาง'];
+  const rows = Object.values(patients).sort((a, b) => cmpNo(a.no, b.no)).map((p) => {
+    const iEr = p.moves.findIndex((m, i) => i > 0 && m.to === 'er');
+    const route = p.moves.map((m) => `${LOC[m.to]?.label || m.to} ${hm(m.at)}`).join(' → ');
+    return [p.no, TRI[p.triage], p.sex, p.age, p.dx, hm(p.moves[0]?.at),
+      iEr > 0 ? hm(p.moves[iEr].at) : '', iEr > 0 ? hm(p.moves[iEr + 1]?.at) : '',
+      wentOR(p) ? 'Y' : '', LOC[p.loc]?.label, isDead(p) ? LOC[deathLoc(p)]?.label : '', route];
   });
-  download(`mrmi-patients-${stamp()}.csv`, [head, ...rows]);
-};
-$('#exp-moves').onclick = () => {
-  const rows = [];
-  sorted().forEach((p) => p.moves.forEach((m, i) =>
-    rows.push([p.no, p.triage, i === 0 ? 'arrival' : (LOC[m.from]?.label || ''), LOC[m.to]?.label, iso(m.at)])));
-  download(`mrmi-moves-${stamp()}.csv`, [['no', 'triage', 'from', 'to', 'time'], ...rows]);
-};
+  const d = new Date();
+  download(`mrmi-log-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.csv`, [head, ...rows]);
+  toast(`Export ${rows.length} เคส`);
+}
 
 /* ---------------- utils ---------------- */
 function save(promise) {
