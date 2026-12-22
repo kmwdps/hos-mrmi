@@ -87,6 +87,9 @@ input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .bedrow { display: flex; align-items: baseline; gap: 12px; font-size: 18px; }
 .bedrow b { width: 48px; }
 
+.seg.kind button { min-height: 48px; font-size: 18px; }
+.kbadge { display: inline-block; font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #e0e7ff; color: #3730a3; vertical-align: 2px; }
+
 /* list */
 main { padding: 14px 14px 110px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }

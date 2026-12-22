@@ -10,6 +10,8 @@ const LOCS = [
   { id: 'dead', label: 'Dead' },
 ];
 const LOC = Object.fromEntries(LOCS.map((l) => [l.id, l]));
+const KINDS = { MI: 'MI', nonMI: 'non-MI', refer: 'Refer' };
+const kindOf = (p) => p.kind || 'MI';
 const TRI = { 1: 'แดง', 2: 'เหลือง', 3: 'เขียว', 4: 'ดำ' };
 const STATUS = {
   online: 'ออนไลน์', offline: 'ออฟไลน์ – sync เมื่อมีเน็ต', pending: 'กำลัง sync…',
@@ -145,7 +147,7 @@ function card(p) {
   const sub = [p.dx && `Dx: ${esc(p.dx)}`, isDead(p) && `เสียชีวิตที่ ${LOC[deathLoc(p)]?.label}`].filter(Boolean).join('  ');
   return `<button class="card" data-no="${esc(p.no)}">
     <div class="no t${p.triage}">${esc(p.no)}</div>
-    <div class="body"><div class="meta">${esc(sexAge(p))}</div><div class="dx">${sub || '&nbsp;'}</div></div>
+    <div class="body"><div class="meta">${kindOf(p) !== 'MI' ? `<span class="kbadge">${KINDS[kindOf(p)]}</span> ` : ''}${esc(sexAge(p))}</div><div class="dx">${sub || '&nbsp;'}</div></div>
     <div class="time"><b>${ago(p.locAt)}</b>ตั้งแต่ ${hhmm(p.locAt)}</div>
   </button>`;
 }
@@ -166,7 +168,8 @@ function renderSummary(all) {
     return `<div class="tile t${t}"><div class="tl">${TRI[t]}</div><div class="tv">${ps.length}</div>
       ${t < 4 ? `<div class="ts">ตรวจแล้ว <b>${seen}</b> · รอ <b>${ps.length - seen}</b></div>` : '<div class="ts">&nbsp;</div>'}</div>`;
   }).join('');
-  $('#main').innerHTML = `<div class="tiles">${tiles}<div class="tile tot"><div class="tl">ทั้งหมด</div><div class="tv">${all.length}</div><div class="ts">ตรวจแล้ว <b>${all.filter(seenER).length}</b></div></div></div>
+  $('#main').innerHTML = `<div class="tiles">${tiles}<div class="tile tot"><div class="tl">ทั้งหมด</div><div class="tv">${all.length}</div><div class="ts">ตรวจแล้ว <b>${all.filter(seenER).length}</b></div>
+    <div class="ts">${Object.entries(KINDS).map(([k, l]) => `${l} <b>${all.filter((p) => kindOf(p) === k).length}</b>`).join(' · ')}</div></div></div>
   <div class="sum-wrap"><div class="summary"><table>
     <thead><tr><th>จุด</th>${[1, 2, 3, 4].map((t) => `<th class="t${t}">${TRI[t]}</th>`).join('')}<th>รวม</th></tr></thead>
     <tbody>${rows}</tbody>
@@ -239,6 +242,7 @@ const regForm = $('#reg-form');
 $('#fab').onclick = () => {
   regForm.reset();
   regForm.querySelectorAll('.seg button').forEach((b) => b.classList.remove('on'));
+  regForm.querySelector('.seg[data-name="kind"] [data-v="MI"]').classList.add('on');
   const nums = Object.keys(patients).map(Number).filter(Number.isFinite);
   regForm.no.value = nums.length ? Math.max(...nums) + 1 : 1;
   regForm.at.value = toInput(Date.now());
@@ -256,7 +260,7 @@ regForm.addEventListener('submit', (e) => {
   if (!triage) return toast('เลือก Triage');
   const at = fromInput(regForm.at.value) || Date.now();
   const p = {
-    no, sex: segVal(regForm, 'sex'), age: regForm.age.value.trim(), triage,
+    no, kind: segVal(regForm, 'kind') || 'MI', sex: segVal(regForm, 'sex'), age: regForm.age.value.trim(), triage,
     loc: 'triage', locAt: at, dx: '',
     moves: [{ to: 'triage', at }], createdAt: Date.now(), updatedAt: Date.now(),
   };
@@ -285,7 +289,7 @@ function renderDetail() {
   el.innerHTML = `
     <div class="det-head">
       <div class="no t${p.triage}">${esc(p.no)}</div>
-      <div class="info"><div class="loc">${LOC[p.loc]?.label} · ${ago(p.locAt)}</div><div class="muted">${esc(sexAge(p))}</div></div>
+      <div class="info"><div class="loc">${LOC[p.loc]?.label} · ${ago(p.locAt)}</div><div class="muted">${KINDS[kindOf(p)]} · ${esc(sexAge(p))}</div></div>
       <button class="btn ghost" data-close>ปิด</button>
     </div>
 
@@ -303,8 +307,9 @@ function renderDetail() {
     <label class="field">Dx <input id="dx" value="${esc(p.dx)}" placeholder="เติมทีหลังได้" autocomplete="off"></label>
 
     <details>
-      <summary>แก้ข้อมูล / Re-triage</summary>
+      <summary>แก้ข้อมูล / Re-triage / ประเภท</summary>
       <div class="sheet" style="padding:10px 0 0">
+        <div class="seg" data-name="kind">${Object.entries(KINDS).map(([v, l]) => `<button data-kind="${v}" class="${kindOf(p) === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="seg triage" data-name="triage">${[1, 2, 3, 4].map((t) => `<button data-tri="${t}" class="t${t} ${p.triage == t ? 'on' : ''}">${TRI[t]}</button>`).join('')}</div>
         <div class="seg" data-name="sex">${[['M', 'ชาย'], ['F', 'หญิง']].map(([v, l]) => `<button data-sex="${v}" class="${p.sex === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <label class="field">อายุ <input id="age" inputmode="numeric" value="${esc(p.age)}" autocomplete="off"></label>
@@ -340,6 +345,8 @@ detEl.addEventListener('click', (e) => {
     toast(`#${p.no} → ${LOC[t.dataset.move].label}`);
   } else if (t.dataset.tri) {
     save(store.update(p.no, { triage: Number(t.dataset.tri) }));
+  } else if (t.dataset.kind) {
+    save(store.update(p.no, { kind: t.dataset.kind }));
   } else if (t.dataset.sex) {
     save(store.update(p.no, { sex: t.dataset.sex }));
   } else if (t.id === 'move-now') {
@@ -378,11 +385,11 @@ function download(name, rows) {
 const hm = (ms) => (ms ? toInput(ms) : '');
 // 1 แถว/เคส: สี, มากี่โมง, เข้า-ออก ER, ไปไหนมาบ้าง
 function exportLog() {
-  const head = ['No', 'สี', 'เพศ', 'อายุ', 'Dx', 'มาถึง', 'เข้า ER', 'ออก ER', 'ผ่าน OR', 'ตอนนี้อยู่', 'เสียชีวิตที่', 'เส้นทาง'];
+  const head = ['No', 'ประเภท', 'สี', 'เพศ', 'อายุ', 'Dx', 'มาถึง', 'เข้า ER', 'ออก ER', 'ผ่าน OR', 'ตอนนี้อยู่', 'เสียชีวิตที่', 'เส้นทาง'];
   const rows = Object.values(patients).sort((a, b) => cmpNo(a.no, b.no)).map((p) => {
     const iEr = p.moves.findIndex((m, i) => i > 0 && m.to === 'er');
     const route = p.moves.map((m) => `${LOC[m.to]?.label || m.to} ${hm(m.at)}`).join(' → ');
-    return [p.no, TRI[p.triage], p.sex, p.age, p.dx, hm(p.moves[0]?.at),
+    return [p.no, KINDS[kindOf(p)], TRI[p.triage], p.sex, p.age, p.dx, hm(p.moves[0]?.at),
       iEr > 0 ? hm(p.moves[iEr].at) : '', iEr > 0 ? hm(p.moves[iEr + 1]?.at) : '',
       wentOR(p) ? 'Y' : '', LOC[p.loc]?.label, isDead(p) ? LOC[deathLoc(p)]?.label : '', route];
   });
