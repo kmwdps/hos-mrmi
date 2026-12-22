@@ -239,3 +239,8 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 
 .stat .v .vsub { font-size: 18px; font-weight: 700; color: var(--muted); }
 .bedsplit { margin: -4px 0 4px 60px; }
+
+.kindbar { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; font-size: 18px; }
+.summary .oth { background: #f5f3ff; color: #3730a3; font-size: 17px; }
+.summary th.oth { font-size: 15px; }
+@media (max-width: 600px) { .summary .oth { font-size: 14px; } .summary th.oth { font-size: 12px; } }

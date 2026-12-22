@@ -128,7 +128,8 @@ function render() {
 
   const ps = all.filter((p) => p.loc === tab)
     .sort((a, b) => (a.triage - b.triage) || (a.locAt - b.locAt) || cmpNo(a.no, b.no));
-  const bar = CAP_LOCS.includes(tab) ? capBar(tab, all) : '';
+  const bar = CAP_LOCS.includes(tab) ? capBar(tab, all)
+    : (ps.length ? `<div class="kindbar">${kindSplit(ps)}</div>` : '');
   $('#main').innerHTML = bar + (ps.length
     ? `<div class="grid">${ps.map(card).join('')}</div>`
     : `<div class="empty">ไม่มีผู้ป่วยใน ${LOC[tab].label}</div>`);
@@ -164,12 +165,13 @@ function renderSummary(everyone) {
   const cell = (n) => `<td class="${n ? '' : 'z'}">${n}</td>`;
   const rows = LOCS.map((l) => {
     const ps = all.filter((p) => p.loc === l.id);
-    return `<tr><td>${l.label}</td>${[1, 2, 3, 4].map((t) => cell(ps.filter((p) => p.triage == t).length)).join('')}<td><b>${ps.length}</b></td></tr>`;
+    const oth = others.map(({ ps: o }) => o.filter((p) => p.loc === l.id).length);
+    return `<tr><td>${l.label}</td>${[1, 2, 3, 4].map((t) => cell(ps.filter((p) => p.triage == t).length)).join('')}<td><b>${ps.length}</b></td>${oth.map((n) => `<td class="oth ${n ? '' : 'z'}">${n}</td>`).join('')}</tr>`;
   }).join('');
   const tot = [1, 2, 3, 4].map((t) => all.filter((p) => p.triage == t).length);
   const bySev = (a, b) => (a.triage - b.triage) || cmpNo(a.no, b.no);
   const orPs = everyone.filter(wentOR).sort(bySev); // OR แยก MI / non-MI จึงนับทุกประเภท
-  const deadPs = all.filter(isDead).sort(bySev);
+  const deadPs = everyone.filter(isDead).sort(bySev);
   const tiles = [1, 2, 3, 4].map((t) => {
     const ps = all.filter((p) => p.triage == t);
     const seen = ps.filter(seenER).length;
@@ -178,9 +180,9 @@ function renderSummary(everyone) {
   }).join('');
   $('#main').innerHTML = `<div class="tiles">${tiles}<div class="tile tot"><div class="tl">ทั้งหมด (MI)</div><div class="tv">${all.length}</div><div class="ts">ตรวจแล้ว <b>${all.filter(seenER).length}</b> · รอ <b>${all.length - all.filter(seenER).length}</b></div></div></div>
   <div class="sum-wrap"><div class="summary"><table>
-    <thead><tr><th>จุด</th>${[1, 2, 3, 4].map((t) => `<th class="t${t}">${TRI[t]}</th>`).join('')}<th>รวม</th></tr></thead>
+    <thead><tr><th>จุด</th>${[1, 2, 3, 4].map((t) => `<th class="t${t}">${TRI[t]}</th>`).join('')}<th>รวม MI</th>${others.map(({ l }) => `<th class="oth">${l}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody>
-    <tfoot><tr><td>รวม</td>${tot.map((n) => `<td>${n}</td>`).join('')}<td>${all.length}</td></tr></tfoot>
+    <tfoot><tr><td>รวม</td>${tot.map((n) => `<td>${n}</td>`).join('')}<td>${all.length}</td>${others.map(({ ps: o }) => `<td class="oth">${o.length}</td>`).join('')}</tr></tfoot>
   </table></div>
   <div class="stats">
     <div class="stat">
@@ -200,8 +202,9 @@ function renderSummary(everyone) {
     <div class="stat">
       <div class="k">เสียชีวิต</div>
       <div class="v">${deadPs.length}</div>
+      <div class="by">${kindSplit(deadPs)}</div>
       <div class="by"><span class="muted">เสียชีวิตที่:</span>${countBy(deadPs, deathLoc)}</div>
-      <div class="pchips">${deadPs.map((p) => pchip(p, ` <small>@ ${LOC[deathLoc(p)]?.label}</small>`)).join('')}</div>
+      <div class="pchips">${deadPs.map((p) => pchip(p, ` <small>${kindOf(p) !== 'MI' ? KINDS[kindOf(p)] + ' ' : ''}@ ${LOC[deathLoc(p)]?.label}</small>`)).join('')}</div>
     </div>
   </div></div>
   <div class="others">
