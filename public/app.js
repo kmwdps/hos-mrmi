@@ -136,10 +136,10 @@ function capBar(id, all) {
     <div class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : 'ยังไม่ตั้งจำนวนเตียง'}</div>
     <div class="muted">${c.max ? `ใช้ ${c.used} / ${c.max} เตียง` : ''}</div>
     <div class="spacer"></div>
-    <span class="muted">Max เตียง</span>
+    <span class="stepper"><span class="muted">Max เตียง</span>
     <button class="btn" data-cap="${id}" data-d="-1" aria-label="ลด">−</button>
     <button class="btn capval" data-cap="${id}" data-set>${c.max}</button>
-    <button class="btn" data-cap="${id}" data-d="1" aria-label="เพิ่ม">＋</button>
+    <button class="btn" data-cap="${id}" data-d="1" aria-label="เพิ่ม">＋</button></span>
   </div>`;
 }
 
@@ -152,7 +152,11 @@ function card(p) {
   </button>`;
 }
 
-function renderSummary(all) {
+function renderSummary(everyone) {
+  // ยอดหลักนับเฉพาะ MI; เตียงว่างนับทุกคน; non-MI/Refer แยกไว้ด้านล่าง
+  const all = everyone.filter((p) => kindOf(p) === 'MI');
+  const others = Object.entries(KINDS).filter(([k]) => k !== 'MI')
+    .map(([k, l]) => ({ l, ps: everyone.filter((p) => kindOf(p) === k).sort((a, b) => (a.triage - b.triage) || cmpNo(a.no, b.no)) }));
   const cell = (n) => `<td class="${n ? '' : 'z'}">${n}</td>`;
   const rows = LOCS.map((l) => {
     const ps = all.filter((p) => p.loc === l.id);
@@ -168,8 +172,7 @@ function renderSummary(all) {
     return `<div class="tile t${t}"><div class="tl">${TRI[t]}</div><div class="tv">${ps.length}</div>
       ${t < 4 ? `<div class="ts">ตรวจแล้ว <b>${seen}</b> · รอ <b>${ps.length - seen}</b></div>` : '<div class="ts">&nbsp;</div>'}</div>`;
   }).join('');
-  $('#main').innerHTML = `<div class="tiles">${tiles}<div class="tile tot"><div class="tl">ทั้งหมด</div><div class="tv">${all.length}</div><div class="ts">ตรวจแล้ว <b>${all.filter(seenER).length}</b></div>
-    <div class="ts">${Object.entries(KINDS).map(([k, l]) => `${l} <b>${all.filter((p) => kindOf(p) === k).length}</b>`).join(' · ')}</div></div></div>
+  $('#main').innerHTML = `<div class="tiles">${tiles}<div class="tile tot"><div class="tl">ทั้งหมด (MI)</div><div class="tv">${all.length}</div><div class="ts">ตรวจแล้ว <b>${all.filter(seenER).length}</b> · รอ <b>${all.length - all.filter(seenER).length}</b></div></div></div>
   <div class="sum-wrap"><div class="summary"><table>
     <thead><tr><th>จุด</th>${[1, 2, 3, 4].map((t) => `<th class="t${t}">${TRI[t]}</th>`).join('')}<th>รวม</th></tr></thead>
     <tbody>${rows}</tbody>
@@ -178,7 +181,7 @@ function renderSummary(all) {
   <div class="stats">
     <div class="stat">
       <div class="k">เตียงว่าง</div>
-      ${CAP_LOCS.map((id) => { const c = capInfo(id, all); return `<div class="bedrow"><b>${LOC[id].label}</b>
+      ${CAP_LOCS.map((id) => { const c = capInfo(id, everyone); return `<div class="bedrow"><b>${LOC[id].label}</b>
         <span class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : '—'}</span>
         <span class="muted">${c.max ? `ใช้ ${c.used}/${c.max}` : 'ตั้ง max ใน tab ' + LOC[id].label}</span></div>`; }).join('')}
     </div>
@@ -194,7 +197,15 @@ function renderSummary(all) {
       <div class="by"><span class="muted">เสียชีวิตที่:</span>${countBy(deadPs, deathLoc)}</div>
       <div class="pchips">${deadPs.map((p) => pchip(p, ` <small>@ ${LOC[deathLoc(p)]?.label}</small>`)).join('')}</div>
     </div>
-  </div></div>`;
+  </div></div>
+  <div class="others">
+    <div class="k">เคสอื่น (ไม่นับในยอด MI ด้านบน)</div>
+    <div class="others-grid">${others.map(({ l, ps }) => `<div class="stat">
+      <div class="k">${l}</div><div class="v">${ps.length}</div>
+      <div class="by"><span class="muted">ตอนนี้อยู่:</span>${countBy(ps, (p) => p.loc)}</div>
+      <div class="pchips">${ps.map((p) => pchip(p, ` <small>→ ${LOC[p.loc]?.label}</small>`)).join('')}</div>
+    </div>`).join('')}</div>
+  </div>`;
 }
 
 $('#tabs').addEventListener('click', (e) => {
