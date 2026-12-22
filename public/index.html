@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MRMI">
+<meta name="theme-color" content="#ffffff">
+<title>MRMI Patient Tracking</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- PIN -->
+<section id="pin-screen" class="center">
+  <form id="pin-form" class="pin-box">
+    <h1>MRMI Tracking</h1>
+    <p class="muted">ใส่ PIN ของ drill (ทุกเครื่องใช้ PIN เดียวกัน)</p>
+    <input id="pin-input" inputmode="numeric" autocomplete="off" pattern="[0-9A-Za-z]{4,}" placeholder="PIN" required>
+    <button class="btn primary big" type="submit">เข้าใช้งาน</button>
+    <p id="demo-note" class="muted small" hidden>โหมด DEMO: ยังไม่ได้ตั้งค่า Firebase ข้อมูลจะอยู่ในเครื่องนี้เท่านั้น</p>
+  </form>
+</section>
+
+<!-- APP -->
+<section id="app" hidden>
+  <header class="top">
+    <div class="title">MRMI <span id="event-label" class="muted"></span></div>
+    <div id="status" class="status"></div>
+    <div class="spacer"></div>
+    <button id="btn-export" class="btn ghost">Export</button>
+    <button id="btn-exit" class="btn ghost">ออก</button>
+  </header>
+  <nav id="tabs" class="tabs"></nav>
+  <main id="main"></main>
+  <button id="fab" class="fab">＋ ลงทะเบียน</button>
+</section>
+
+<!-- REGISTER -->
+<dialog id="reg-dlg">
+  <form id="reg-form" method="dialog" class="sheet">
+    <div class="sheet-head">
+      <h2>ลงทะเบียนผู้ป่วย</h2>
+      <button type="button" class="btn ghost" data-close>ยกเลิก</button>
+    </div>
+    <label class="field">No. (ตามการ์ด)
+      <input name="no" inputmode="numeric" autocomplete="off" required>
+      <span id="reg-dup" class="warn" hidden>No. นี้มีอยู่แล้ว</span>
+    </label>
+    <div class="field">เพศ
+      <div class="seg" data-name="sex">
+        <button type="button" data-v="M">ชาย</button>
+        <button type="button" data-v="F">หญิง</button>
+      </div>
+    </div>
+    <label class="field">อายุ (ปี)
+      <input name="age" inputmode="numeric" autocomplete="off" placeholder="ไม่ทราบให้เว้นว่าง">
+    </label>
+    <div class="field">Triage
+      <div class="seg triage" data-name="triage">
+        <button type="button" data-v="1" class="t1">แดง</button>
+        <button type="button" data-v="2" class="t2">เหลือง</button>
+        <button type="button" data-v="3" class="t3">เขียว</button>
+        <button type="button" data-v="4" class="t4">ดำ</button>
+      </div>
+    </div>
+    <label class="field">เวลามาถึง
+      <span class="row">
+        <input name="at" type="datetime-local">
+        <button type="button" class="btn ghost" data-now="at">Now</button>
+      </span>
+    </label>
+    <button class="btn primary big" type="submit">บันทึก → Triage</button>
+  </form>
+</dialog>
+
+<!-- DETAIL -->
+<dialog id="det-dlg">
+  <div class="sheet" id="det"></div>
+</dialog>
+
+<!-- EXPORT -->
+<dialog id="exp-dlg">
+  <div class="sheet">
+    <div class="sheet-head"><h2>Export CSV</h2><button class="btn ghost" data-close>ปิด</button></div>
+    <button class="btn big" id="exp-patients">ผู้ป่วย (1 แถว/คน + เวลาถึงแต่ละจุด)</button>
+    <button class="btn big" id="exp-moves">Log การย้ายทั้งหมด</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
