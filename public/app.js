@@ -126,8 +126,9 @@ function render() {
 
   if (tab === 'sum') { renderSummary(all); return fitSummary(); }
 
+  // ล่าสุดที่เข้ามาในจุดนี้อยู่บนสุด (แก้ง่าย), เก่าอยู่ล่าง
   const ps = all.filter((p) => p.loc === tab)
-    .sort((a, b) => (a.triage - b.triage) || (a.locAt - b.locAt) || cmpNo(a.no, b.no));
+    .sort((a, b) => (b.locAt - a.locAt) || cmpNo(b.no, a.no));
   const bar = CAP_LOCS.includes(tab) ? capBar(tab, all)
     : (ps.length ? `<div class="kindbar">${kindSplit(ps)}</div>` : '');
   $('#main').innerHTML = bar + (ps.length

@@ -74,6 +74,7 @@ events/{PIN}/settings/capacity
 | free beds (`capInfo`) | `max - count(loc === id)`, counts **all** kinds |
 | summary counts | colour tiles and point × colour table = **MI only**; table has extra non-MI / Refer columns per point; free beds, cumulative OR and deaths count all kinds with an MI / non-MI split; non-MI / Refer also listed at bottom |
 | per-tab split | every point view shows `MI n · non-MI n` (OR/ICU inside the bed bar) |
+| list order in a tab | newest arrival to that point (`locAt` desc) on top |
 | ER in / ER out (export) | time of first move into ER / time of the next move after it |
 
 ## Security rules (summary)
