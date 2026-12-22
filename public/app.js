@@ -40,7 +40,7 @@ const sexAge = (p) => [p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิ�
 
 const isDead = (p) => p.loc === 'dead';
 const wentOR = (p) => p.moves.some((m, i) => i > 0 && m.to === 'or');
-const seenER = (p) => p.moves.some((m, i) => i > 0 && m.to === 'er'); // ผ่าน ER = ตรวจแล้ว
+const seenER = (p) => p.loc !== 'triage'; // ยังอยู่ Triage = ยังไม่ตรวจ, ที่อื่น = ตรวจแล้ว
 // จุดที่เสียชีวิต = จุดก่อนย้ายเข้า Dead (แก้ได้)
 const deathLoc = (p) => p.deadLoc || [...p.moves].reverse().find((m) => m.to === 'dead')?.from || 'triage';
 const pchip = (p, extra = '') => `<button class="pchip t${p.triage}" data-no="${esc(p.no)}">${esc(p.no)}${extra}</button>`;
