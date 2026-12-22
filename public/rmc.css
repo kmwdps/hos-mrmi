@@ -48,3 +48,12 @@
 .rcol, .rtile { min-width: 0; }
 .rtile .rs { white-space: normal; line-height: 1.2; }
 .rbeds > * { min-width: 0; }
+
+.rhr { display: grid; gap: 4px; justify-items: end; }
+.rcap { font-size: 13px; padding: 4px 10px; }
+.captable.ro td { padding: 5px 8px; }
+.captable.ro td.c { text-align: center; }
+.hc-total { font-size: 17px; }
+.hc-sec { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 2px; }
+.captable.ro td:last-child { width: auto; border: 1px solid var(--line); }
+.captable.ro td:first-child { font-weight: 600; white-space: nowrap; }

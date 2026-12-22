@@ -86,7 +86,50 @@ function render() {
     <div class="rt oth"><span>non-MI / Refer</span><b>${allOther.length}</b></div>`;
 
   $('#cols').innerHTML = pins.map((pin) => col(pin, H[pin])).join('');
+  if ($('#hc-dlg').open) renderHC();
 }
+
+/* ---------- ศักยภาพ รพ. (ดูอย่างเดียว) ---------- */
+const SPECIALTIES = ['Gen Surgery', 'Vasc Surg', 'Cardiac Surg', 'Neurosurg', 'Plastic/hand', 'Pediatr surg', 'Ort Surgery',
+  'Urology', 'Gyn/Obst', 'Otolaryngol', 'Ophtalm', 'Internal med', 'Pulm Med', 'Nephrol', 'Neurol', 'Rheumatol',
+  'Pediatr Med', 'Infection', 'Psychiatry', 'Anesthesiology', 'Emerg Med'];
+const COLS = ['wards', 'beds', 'sp', 'res', 'inh', 'home'];
+const SECTIONS = [['ed', 'Emergency department'], ['or', 'OR'], ['postop', 'Postoperative ward'], ['icu', 'ICU'],
+  ['burn', 'Burn Care Unit'], ['rad', 'Radiology'], ['heli', 'Helicopters'], ['preh', 'Prehospital teams'], ['other', 'Other resources']];
+// ต้องตรงกับ capRows() ใน app.js
+function hcRows(h) {
+  if (Array.isArray(h.rows)) return h.rows;
+  const saved = Array.isArray(h.table) ? h.table : [];
+  const byName = Object.fromEntries(saved.filter((r) => !r.custom).map((r) => [r.name, r]));
+  return [...SPECIALTIES.map((n) => ({ ...byName[n], name: n })), ...saved.filter((r) => r.custom)];
+}
+let hcPin = null;
+function renderHC() {
+  const h = H[hcPin]?.cap.hospital || {};
+  $('#hc-title').textContent = `ศักยภาพ ${h.name || 'PIN ' + hcPin}`;
+  const rows = hcRows(h).filter((r) => r.name && COLS.some((k) => r[k]));
+  const secs = SECTIONS.filter(([k]) => h.sec?.[k]);
+  $('#hc-body').innerHTML = `
+    ${h.total ? `<div class="hc-total">Total beds <b>${esc(h.total)}</b></div>` : ''}
+    ${rows.length ? `<div class="captable-wrap"><table class="captable ro">
+      <thead>
+        <tr><th rowspan="2">Specialty</th><th rowspan="2">Wards</th><th rowspan="2">Beds</th><th colspan="2">Doctors total</th><th colspan="2">Doctors on call</th></tr>
+        <tr><th>Specialists</th><th>Residents</th><th>In hospital</th><th>At home</th></tr>
+      </thead>
+      <tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td>${COLS.map((k) => `<td class="c">${esc(r[k] || '–')}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>` : ''}
+    ${secs.map(([k, l]) => `<div class="hc-sec"><b>${l}</b><div>${esc(h.sec[k]).replace(/\n/g, '<br>')}</div></div>`).join('')}
+    ${!rows.length && !secs.length && !h.total ? '<div class="empty">รพ. นี้ยังไม่ได้กรอกศักยภาพ</div>' : '<p class="muted small">แสดงเฉพาะหัวข้อที่กรอกแล้ว · อัปเดตอัตโนมัติ</p>'}`;
+}
+$('#cols').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-hc]');
+  if (!b) return;
+  hcPin = b.dataset.hc;
+  renderHC();
+  $('#hc-dlg').showModal();
+});
+$('#hc-close').onclick = () => $('#hc-dlg').close();
+$('#hc-dlg').addEventListener('click', (e) => { if (e.target === $('#hc-dlg')) $('#hc-dlg').close(); });
 
 function col(pin, h) {
   const all = h.patients;
@@ -118,7 +161,7 @@ function col(pin, h) {
 
   return `<section class="rcol">
     <div class="rhead"><div><div class="rname">${esc(name || 'PIN ' + pin)}</div>${name ? `<div class="muted small">PIN ${esc(pin)}</div>` : ''}</div>
-      <span class="rst ${stCls}">${stText}</span></div>
+      <div class="rhr"><span class="rst ${stCls}">${stText}</span><button class="btn ghost rcap" data-hc="${esc(pin)}">ศักยภาพ รพ.</button></div></div>
     <div class="rtiles">${tiles}</div>
     <div class="rline"><span>MI <b>${mi.length}</b></span><span>non-MI/Refer <b>${all.length - mi.length}</b></span><span>ผ่าน OR <b>${orAll.length}</b></span><span>เสียชีวิต <b>${dead.length}</b></span></div>
     <div class="rsec">ตอนนี้อยู่ที่</div>
