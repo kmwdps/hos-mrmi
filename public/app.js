@@ -6,6 +6,7 @@ const LOCS = [
   { id: 'or', label: 'OR' },
   { id: 'postop', label: 'Post-op' },
   { id: 'icu', label: 'ICU' },
+  { id: 'burn', label: 'Burn unit' },
   { id: 'ward', label: 'Ward' },
   { id: 'dc', label: 'D/C' },
   { id: 'dead', label: 'Dead' },
@@ -53,7 +54,9 @@ const countBy = (ps, fn) => {
   return LOCS.filter((l) => m[l.id]).map((l) => `<span><b>${m[l.id]}</b> ${l.label}</span>`).join('') || '<span class="muted">—</span>';
 };
 
-const CAP_LOCS = ['or', 'postop', 'icu'];
+const CAP_LOCS = ['or', 'postop', 'icu', 'burn'];
+let logs = []; // บันทึกเหตุการณ์ [{id, at, text, createdAt}]
+let logAt = null; // เวลาในฟอร์ม log ที่ผู้ใช้แก้ (null = now)
 const WARDS = ['Ortho', 'GenSx', 'VasSx', 'CVT', 'NeuroSx', 'Plastic', 'UroSx', 'PedSx', 'OB-Gyn', 'ENT', 'Eye', 'Med', 'Ped'];
 const wkey = (w) => 'ward_' + w; // key ใน settings/capacity
 let wardView = null; // วอร์ดที่กดเข้าไปดูใน tab Ward
@@ -95,7 +98,8 @@ $('#pin-form').addEventListener('submit', async (e) => {
   $('#app').hidden = false;
   $('#event-label').textContent = `· PIN ${pin}`;
   try {
-    store = await openEvent(pin, onData, onStatus, (v) => { cap = v || {}; render(); });
+    store = await openEvent(pin, onData, onStatus, (v) => { cap = v || {}; render(); fillCap(); },
+      (l) => { logs = l; render(); });
   } catch (err) {
     console.error(err);
     onStatus('error');
@@ -133,8 +137,10 @@ function render() {
       <span class="n">${ps.length}</span><span class="l">${l.label}</span><span class="dots">${ps.length <= 20 ? dots : ''}</span></button>`;
   });
   tabs.push(`<button class="tab ${tab === 'sum' ? 'on' : ''}" data-tab="sum"><span class="n">${all.length}</span><span class="l">สรุป</span><span class="dots"></span></button>`);
+  tabs.push(`<button class="tab logtab ${tab === 'log' ? 'on' : ''}" data-tab="log"><span class="n">${logs.length}</span><span class="l">Log event</span><span class="dots"></span></button>`);
   $('#tabs').innerHTML = tabs.join('');
 
+  if (tab === 'log') return renderLog();
   if (tab === 'sum') { renderSummary(all); return fitSummary(); }
   if (tab === 'ward') return renderWard(all);
 
@@ -302,7 +308,79 @@ $('#main').addEventListener('click', (e) => {
   const c = e.target.closest('.card, .pchip');
   if (c) openDetail(c.dataset.no);
 });
-setInterval(() => { if (!document.hidden && tab !== 'sum') render(); }, 30000);
+setInterval(() => { if (!document.hidden && tab !== 'sum' && tab !== 'log') render(); }, 30000);
+
+/* ---------------- log event ---------------- */
+function renderLog() {
+  // ไม่ redraw ขณะพิมพ์ในหน้า log
+  if ($('#main').contains(document.activeElement) && document.activeElement.matches('input, textarea')) return;
+  const list = [...logs].sort((a, b) => (b.at - a.at) || (b.createdAt - a.createdAt));
+  $('#main').innerHTML = `<form id="log-form" class="logform">
+      <input id="log-at" type="time" value="${toInput(logAt ?? Date.now())}">
+      <button type="button" class="btn ghost" id="log-now">Now</button>
+      <textarea id="log-text" rows="2" placeholder="พิมพ์เหตุการณ์ที่เกิด เช่น ประกาศ MRMI, เปิด OR ห้อง 2, Heli ลงจอด"></textarea>
+      <button class="btn primary" type="submit">＋ บันทึก</button>
+    </form>
+    <div class="loghead"><b>เหตุการณ์ ${list.length}</b><span class="spacer"></span>${list.length ? '<button class="btn ghost" id="log-export">Export เหตุการณ์</button>' : ''}</div>
+    ${list.length ? `<div class="loglist">${list.map((e) => `<div class="logrow" data-log="${esc(e.id)}">
+      <input type="time" class="lt" value="${toInput(e.at)}">
+      <textarea class="lx" rows="1">${esc(e.text)}</textarea>
+      <button class="btn ghost ld" aria-label="ลบ">ลบ</button></div>`).join('')}</div>`
+      : '<div class="empty">ยังไม่มีเหตุการณ์</div>'}`;
+}
+$('#main').addEventListener('submit', (e) => {
+  if (e.target.id !== 'log-form') return;
+  e.preventDefault();
+  const text = $('#log-text').value.trim();
+  if (!text) return $('#log-text').focus();
+  const now = Date.now();
+  const at = logAt ? fromInput($('#log-at').value) : now;
+  const entry = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), at, text, createdAt: now };
+  logs = [...logs, entry];
+  logAt = null;
+  document.activeElement?.blur();
+  renderLog();
+  save(store.addLog(entry));
+});
+$('#main').addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'log-at') { logAt = t.value ? 1 : null; return; }
+  const row = t.closest('[data-log]');
+  if (!row) return;
+  const id = row.dataset.log, old = logs.find((x) => x.id === id);
+  if (!old) return;
+  if (t.matches('.lt') && t.value) save(store.updateLog(id, { at: fromInput(t.value, old.at) }));
+  if (t.matches('.lx')) save(store.updateLog(id, { text: t.value.trim() }));
+});
+$('#main').addEventListener('click', (e) => {
+  if (e.target.id === 'log-now') { logAt = null; $('#log-at').value = toInput(Date.now()); return; }
+  if (e.target.id === 'log-export') return exportEvents();
+  const d = e.target.closest('.ld');
+  if (d) {
+    const id = d.closest('[data-log]').dataset.log;
+    if (confirm('ลบเหตุการณ์นี้?')) save(store.removeLog(id));
+  }
+});
+$('#main').addEventListener('focusout', () => { if (tab === 'log') setTimeout(() => { if (!$('#main').contains(document.activeElement)) renderLog(); }, 0); });
+
+/* ---------------- hospital capability ---------------- */
+const capDlg = $('#cap-dlg');
+const CAP_FIELDS = ['doctors', 'beds', 'units', 'heli', 'als', 'other'];
+function fillCap() {
+  const v = cap.hospital || {};
+  for (const f of CAP_FIELDS) {
+    const el = $('#cap-form').elements[f];
+    if (document.activeElement !== el) el.value = v[f] || '';
+  }
+}
+$('#btn-cap').onclick = () => { fillCap(); capDlg.showModal(); };
+capDlg.addEventListener('click', (e) => { if (e.target === capDlg || e.target.closest('[data-close]')) capDlg.close(); });
+$('#cap-form').addEventListener('change', () => {
+  const v = Object.fromEntries(CAP_FIELDS.map((f) => [f, $('#cap-form').elements[f].value.trim()]));
+  cap = { ...cap, hospital: v };
+  save(store.saveSettings({ hospital: v }));
+  toast('บันทึกศักยภาพ รพ. แล้ว');
+});
 
 /* ---------------- segmented controls ---------------- */
 document.addEventListener('click', (e) => {
@@ -491,6 +569,13 @@ function exportLog() {
   const d = new Date();
   download(`mrmi-log-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.csv`, [head, ...rows]);
   toast(`Export ${rows.length} เคส`);
+}
+
+function exportEvents() {
+  const rows = [...logs].sort((a, b) => a.at - b.at).map((e) => [hm(e.at), e.text]);
+  const d = new Date();
+  download(`mrmi-events-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.csv`, [['เวลา', 'เหตุการณ์'], ...rows]);
+  toast(`Export ${rows.length} เหตุการณ์`);
 }
 
 /* ---------------- utils ---------------- */

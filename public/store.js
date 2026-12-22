@@ -2,13 +2,13 @@ import { firebaseConfig } from './firebase-config.js';
 
 export const isDemo = !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('YOUR');
 
-// onData(patients[]), onStatus('online'|'offline'|'pending'|'demo'|'error'), onSettings({or, icu})
-export function openEvent(pin, onData, onStatus, onSettings) {
-  return isDemo ? openDemo(pin, onData, onStatus, onSettings) : openFirebase(pin, onData, onStatus, onSettings);
+// onData(patients[]), onStatus('online'|'offline'|'pending'|'demo'|'error'), onSettings({or, icu, ...}), onLog(entries[])
+export function openEvent(pin, onData, onStatus, onSettings, onLog) {
+  return isDemo ? openDemo(pin, onData, onStatus, onSettings, onLog) : openFirebase(pin, onData, onStatus, onSettings, onLog);
 }
 
 /* ---------- DEMO: localStorage + BroadcastChannel (realtime ข้าม tab ในเครื่องเดียว) ---------- */
-async function openDemo(pin, onData, onStatus, onSettings) {
+async function openDemo(pin, onData, onStatus, onSettings, onLog) {
   const key = 'mrmi-demo-' + pin;
   const bc = new BroadcastChannel(key);
   const read = () => JSON.parse(localStorage.getItem(key) || '{}');
@@ -16,16 +16,23 @@ async function openDemo(pin, onData, onStatus, onSettings) {
   const write = (m) => { localStorage.setItem(key, JSON.stringify(m)); bc.postMessage(1); emit(m); };
   const skey = key + '-settings';
   const readS = () => JSON.parse(localStorage.getItem(skey) || '{}');
-  bc.onmessage = () => { emit(read()); onSettings(readS()); };
+  const lkey = key + '-log';
+  const readL = () => JSON.parse(localStorage.getItem(lkey) || '{}');
+  const writeL = (m) => { localStorage.setItem(lkey, JSON.stringify(m)); bc.postMessage(1); onLog(Object.values(m)); };
+  bc.onmessage = () => { emit(read()); onSettings(readS()); onLog(Object.values(readL())); };
   onStatus('demo');
   emit(read());
   onSettings(readS());
+  onLog(Object.values(readL()));
   return {
     saveSettings: async (patch) => { const v = { ...readS(), ...patch }; localStorage.setItem(skey, JSON.stringify(v)); bc.postMessage(1); onSettings(v); },
     create: async (p) => { const m = read(); m[p.no] = p; write(m); },
     update: async (no, patch) => { const m = read(); Object.assign(m[no], patch, { updatedAt: Date.now() }); write(m); },
     move: async (no, mv, patch) => { const m = read(); m[no].moves.push(mv); Object.assign(m[no], patch, { updatedAt: Date.now() }); write(m); },
     remove: async (no) => { const m = read(); delete m[no]; write(m); },
+    addLog: async (e) => { const m = readL(); m[e.id] = e; writeL(m); },
+    updateLog: async (id, patch) => { const m = readL(); Object.assign(m[id], patch); writeL(m); },
+    removeLog: async (id) => { const m = readL(); delete m[id]; writeL(m); },
   };
 }
 
@@ -33,7 +40,7 @@ async function openDemo(pin, onData, onStatus, onSettings) {
 const V = '11.0.2';
 const base = `https://www.gstatic.com/firebasejs/${V}/`;
 
-async function openFirebase(pin, onData, onStatus, onSettings) {
+async function openFirebase(pin, onData, onStatus, onSettings, onLog) {
   const [{ initializeApp }, { getAuth, signInAnonymously }, fs] = await Promise.all([
     import(base + 'firebase-app.js'),
     import(base + 'firebase-auth.js'),
@@ -57,6 +64,10 @@ async function openFirebase(pin, onData, onStatus, onSettings) {
   const sref = fs.doc(db, 'events', pin, 'settings', 'capacity');
   fs.onSnapshot(sref, (d) => onSettings(d.data() || {}), (err) => console.error(err));
 
+  const lcol = fs.collection(db, 'events', pin, 'log');
+  fs.onSnapshot(lcol, (snap) => onLog(snap.docs.map((d) => d.data())), (err) => console.error(err));
+  const lref = (id) => fs.doc(lcol, id);
+
   const ref = (no) => fs.doc(col, String(no));
   // ไม่ await ผลจาก server: ตอนออฟไลน์ write จะเข้าคิวแล้ว sync เอง
   return {
@@ -65,5 +76,8 @@ async function openFirebase(pin, onData, onStatus, onSettings) {
     update: (no, patch) => fs.updateDoc(ref(no), { ...patch, updatedAt: Date.now() }),
     move: (no, mv, patch) => fs.updateDoc(ref(no), { ...patch, moves: fs.arrayUnion(mv), updatedAt: Date.now() }),
     remove: (no) => fs.deleteDoc(ref(no)),
+    addLog: (e) => fs.setDoc(lref(e.id), e),
+    updateLog: (id, patch) => fs.updateDoc(lref(id), patch),
+    removeLog: (id) => fs.deleteDoc(lref(id)),
   };
 }

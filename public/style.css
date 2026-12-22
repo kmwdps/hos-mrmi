@@ -314,3 +314,25 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .capbar .stepper { width: auto; }
 @media (max-width: 600px) { .capbar .stepper { width: 100%; } }
 .summary tbody th, .summary tbody td:first-child, .bedrow b { white-space: nowrap; }
+
+/* Log event */
+.logform { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 12px; }
+.logform input, .logform textarea, .logrow input, .logrow textarea, #cap-form textarea { font: inherit; font-size: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+.logform textarea, .logrow textarea, #cap-form textarea { resize: vertical; width: 100%; box-sizing: border-box; }
+.loghead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.loglist { display: grid; gap: 6px; }
+.logrow { display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; align-items: start; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+.logrow textarea { border-color: transparent; }
+.logrow textarea:focus { border-color: var(--line); }
+.tab.logtab { border-style: dashed; }
+#cap-form textarea { margin-top: 4px; }
+@media (max-width: 600px) {
+  .logform { grid-template-columns: 1fr auto; }
+  .logform textarea { grid-column: 1 / -1; }
+  .logform button[type=submit] { grid-column: 1 / -1; }
+  .logrow { grid-template-columns: 96px 1fr; }
+  .logrow .ld { grid-column: 1 / -1; justify-self: end; }
+  #btn-cap { font-size: 13px; padding: 6px 8px; }
+}
+.logrow { grid-template-columns: 150px 1fr auto; }
+@media (max-width: 600px) { .logrow { grid-template-columns: 132px 1fr; } }
