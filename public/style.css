@@ -291,3 +291,25 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 
 @media (min-width: 1000px) { .sum-wrap .stats, .sum-wrap .others { align-content: start; } }
 @media (min-width: 1000px) { .sum-wrap .others { padding-bottom: 72px; } }
+
+/* Ward */
+.wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.wbox { font: inherit; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; color: var(--ink); }
+.wbox.has { border-color: #93c5fd; background: #eff6ff; }
+.wbox .wn { font-weight: 700; font-size: 16px; }
+.wbox .wc { font-size: 26px; font-weight: 800; line-height: 1.1; }
+.wbox .wc small { font-size: 15px; font-weight: 600; color: var(--muted); }
+.wbox .wf { font-size: 13px; font-weight: 700; }
+.wf.ok { color: #15803d; } .wf.full { color: #b45309; } .wf.over { color: var(--t1); }
+.sec { margin: 4px 0 10px; font-weight: 600; }
+.wardhead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.wardhead h2 { margin: 0; font-size: 24px; }
+.wardsel select { font-size: 18px; padding: 10px; flex: 1; }
+.wardsel { font-weight: 600; }
+.wmini { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+.wmini .ok { color: #15803d; } .wmini .full { color: #b45309; } .wmini .over { color: var(--t1); }
+@media (max-width: 600px) { .wgrid { grid-template-columns: repeat(3, 1fr); gap: 6px; } .wbox { padding: 8px; } .wbox .wc { font-size: 22px; } .wbox .wn { font-size: 14px; } }
+
+.wbox .wpre { font-size: 12px; color: var(--muted); }
+.capbar .stepper { width: auto; }
+@media (max-width: 600px) { .capbar .stepper { width: 100%; } }

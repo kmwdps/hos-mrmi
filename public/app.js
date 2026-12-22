@@ -53,12 +53,22 @@ const countBy = (ps, fn) => {
 };
 
 const CAP_LOCS = ['or', 'icu'];
+const WARDS = ['Ortho', 'GenSx', 'VasSx', 'CVT', 'NeuroSx', 'Plastic', 'UroSx', 'PedSx', 'OB-Gyn', 'ENT', 'Eye', 'Med', 'Ped'];
+const wkey = (w) => 'ward_' + w; // key ใน settings/capacity
+let wardView = null; // วอร์ดที่กดเข้าไปดูใน tab Ward
+const locLabel = (p) => (p.loc === 'ward' && p.ward ? `Ward · ${p.ward}` : LOC[p.loc]?.label);
+const moveLabel = (m) => m.ward || LOC[m.to]?.label || m.to;
 let cap = {}; // { or: 4, icu: 6 } แชร์ทุกเครื่องผ่าน settings/capacity
-function capInfo(id, all) {
-  const max = Number(cap[id]) || 0;
-  const ps = all.filter((p) => p.loc === id);
-  return { max, used: ps.length, free: max - ps.length, ps };
+// used = คนไข้เดิม (นอนอยู่ก่อน drill, ใส่เอง) + คนไข้ drill ในจุดนั้น
+function capOf(key, ps) {
+  const max = Number(cap[key]) || 0;
+  const pre = Number(cap['pre_' + key]) || 0;
+  const used = pre + ps.length;
+  return { key, max, pre, drill: ps.length, used, free: max - used, ps };
 }
+const usedSplit = (c) => [c.pre ? `เดิม <b>${c.pre}</b>` : '', c.drill ? kindSplit(c.ps) : ''].filter(Boolean).join(' · ');
+const capInfo = (id, all) => capOf(id, all.filter((p) => p.loc === id));
+const wardInfo = (w, all) => capOf(wkey(w), all.filter((p) => p.loc === 'ward' && p.ward === w));
 // "MI 2 · non-MI 1" (Refer แสดงเมื่อมี)
 const kindSplit = (ps) => Object.entries(KINDS)
   .map(([k, l]) => [l, ps.filter((p) => kindOf(p) === k).length])
@@ -116,7 +126,7 @@ function render() {
     const c = CAP_LOCS.includes(l.id) ? capInfo(l.id, all) : null;
     if (c && c.max) {
       return `<button class="tab ${tab === l.id ? 'on' : ''}" data-tab="${l.id}">
-        <span class="n">${ps.length}<small>/${c.max}</small></span><span class="l">${l.label}</span><span class="cap ${freeCls(c)}">${freeText(c)}</span></button>`;
+        <span class="n">${ps.length}</span><span class="l">${l.label}</span><span class="cap ${freeCls(c)}">${freeText(c)}</span></button>`;
     }
     return `<button class="tab ${tab === l.id ? 'on' : ''}" data-tab="${l.id}">
       <span class="n">${ps.length}</span><span class="l">${l.label}</span><span class="dots">${ps.length <= 20 ? dots : ''}</span></button>`;
@@ -125,27 +135,58 @@ function render() {
   $('#tabs').innerHTML = tabs.join('');
 
   if (tab === 'sum') { renderSummary(all); return fitSummary(); }
+  if (tab === 'ward') return renderWard(all);
 
   // ล่าสุดที่เข้ามาในจุดนี้อยู่บนสุด (แก้ง่าย), เก่าอยู่ล่าง
   const ps = all.filter((p) => p.loc === tab)
     .sort((a, b) => (b.locAt - a.locAt) || cmpNo(b.no, a.no));
-  const bar = CAP_LOCS.includes(tab) ? capBar(tab, all)
+  const bar = CAP_LOCS.includes(tab) ? capBar(tab, LOC[tab].label, capInfo(tab, all))
     : (ps.length ? `<div class="kindbar">${kindSplit(ps)}</div>` : '');
   $('#main').innerHTML = bar + (ps.length
     ? `<div class="grid">${ps.map(card).join('')}</div>`
     : `<div class="empty">ไม่มีผู้ป่วยใน ${LOC[tab].label}</div>`);
 }
 
-function capBar(id, all) {
-  const c = capInfo(id, all);
+const newestFirst = (a, b) => (b.locAt - a.locAt) || cmpNo(b.no, a.no);
+const cards = (ps, empty) => (ps.length ? `<div class="grid">${ps.map(card).join('')}</div>` : `<div class="empty">${empty}</div>`);
+
+function renderWard(all) {
+  const inWard = all.filter((p) => p.loc === 'ward');
+  if (wardView) {
+    const c = wardInfo(wardView, all);
+    $('#main').innerHTML = `<div class="wardhead"><button class="btn" data-wback>‹ ทุกวอร์ด</button><h2>${esc(wardView)}</h2></div>`
+      + capBar(wkey(wardView), wardView, c) + cards([...c.ps].sort(newestFirst), `ไม่มีผู้ป่วยใน ${esc(wardView)}`);
+    return;
+  }
+  const boxes = WARDS.map((w) => {
+    const c = wardInfo(w, all);
+    return `<button class="wbox ${c.used ? 'has' : ''}" data-ward="${esc(w)}">
+      <div class="wn">${esc(w)}</div>
+      <div class="wc">${c.used}<small>/${c.max || '–'}</small></div>
+      ${c.pre ? `<div class="wpre">เดิม ${c.pre} · drill ${c.drill}</div>` : ''}
+      <div class="wf ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : '&nbsp;'}</div></button>`;
+  }).join('');
+  const un = inWard.filter((p) => !p.ward).sort(newestFirst);
+  $('#main').innerHTML = (inWard.length ? `<div class="kindbar">${kindSplit(inWard)}</div>` : '')
+    + `<div class="wgrid">${boxes}</div>
+    <div class="sec">ยังไม่ระบุวอร์ด <b>${un.length}</b> <span class="muted small">— แตะคนไข้เพื่อเลือกวอร์ด</span></div>`
+    + cards(un, 'ไม่มีผู้ป่วยรอระบุวอร์ด');
+}
+
+function stepper(key, label, val, title) {
+  const a = `data-cap="${esc(key)}" data-label="${esc(label)}"`;
+  return `<span class="stepper"><span class="muted">${title}</span>
+    <button class="btn" ${a} data-d="-1" aria-label="ลด">−</button>
+    <button class="btn capval" ${a} data-set>${val}</button>
+    <button class="btn" ${a} data-d="1" aria-label="เพิ่ม">＋</button></span>`;
+}
+function capBar(id, label, c) {
   return `<div class="capbar">
     <div class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : 'ยังไม่ตั้งจำนวนเตียง'}</div>
-    <div class="muted">${c.max ? `ใช้ ${c.used} / ${c.max} เตียง` : ''}${c.used ? ` (${kindSplit(c.ps)})` : ''}</div>
+    <div class="muted">ใช้ ${c.used}${c.max ? ` / ${c.max}` : ''} เตียง${c.used ? ` (${usedSplit(c)})` : ''}</div>
     <div class="spacer"></div>
-    <span class="stepper"><span class="muted">Max เตียง</span>
-    <button class="btn" data-cap="${id}" data-d="-1" aria-label="ลด">−</button>
-    <button class="btn capval" data-cap="${id}" data-set>${c.max}</button>
-    <button class="btn" data-cap="${id}" data-d="1" aria-label="เพิ่ม">＋</button></span>
+    ${stepper('pre_' + id, label + ' คนไข้เดิม', c.pre, 'คนไข้เดิม')}
+    ${stepper(id, label + ' max เตียง', c.max, 'Max เตียง')}
   </div>`;
 }
 
@@ -190,8 +231,13 @@ function renderSummary(everyone) {
       <div class="k">เตียงว่าง</div>
       ${CAP_LOCS.map((id) => { const c = capInfo(id, everyone); return `<div class="bedrow"><b>${LOC[id].label}</b>
         <span class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : '—'}</span>
-        <span class="muted">${c.max ? `ใช้ ${c.used}/${c.max}` : 'ตั้ง max ใน tab ' + LOC[id].label}</span></div>
-        ${c.used ? `<div class="muted small bedsplit">${kindSplit(c.ps)}</div>` : ''}`; }).join('')}
+        <span class="muted">${c.max ? `ใช้ ${c.used}/${c.max}` : (c.used ? `ใช้ ${c.used} · ` : '') + 'ตั้ง max ใน tab ' + LOC[id].label}</span></div>
+        ${c.used ? `<div class="muted small bedsplit">${usedSplit(c)}</div>` : ''}`; }).join('')}
+      ${(() => {
+        const ws = WARDS.map((w) => [w, wardInfo(w, everyone)]).filter(([, c]) => c.used || c.max);
+        const un = everyone.filter((p) => p.loc === 'ward' && !p.ward).length;
+        return ws.length || un ? `<div class="wmini">${ws.map(([w, c]) => `<span class="${c.max ? freeCls(c) : ''}">${esc(w)} <b>${c.used}</b>${c.max ? '/' + c.max : ''}</span>`).join('')}${un ? `<span>ไม่ระบุ <b>${un}</b></span>` : ''}</div>` : '';
+      })()}
     </div>
     <div class="stat">
       <div class="k">ผ่าน OR (สะสม)</div>
@@ -230,7 +276,7 @@ addEventListener('resize', fitSummary);
 
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
-  if (b) { tab = b.dataset.tab; render(); }
+  if (b) { tab = b.dataset.tab; wardView = null; render(); }
 });
 $('#main').addEventListener('click', (e) => {
   const k = e.target.closest('[data-cap]');
@@ -238,7 +284,7 @@ $('#main').addEventListener('click', (e) => {
     const id = k.dataset.cap;
     let v = Number(cap[id]) || 0;
     if (k.hasAttribute('data-set')) {
-      const s = prompt(`จำนวนเตียง ${LOC[id].label} สูงสุด`, v);
+      const s = prompt(`${k.dataset.label}`, v);
       if (s === null) return;
       v = parseInt(s, 10);
       if (!Number.isFinite(v)) return;
@@ -249,6 +295,9 @@ $('#main').addEventListener('click', (e) => {
     save(store.saveSettings({ [id]: v }));
     return;
   }
+  const wb = e.target.closest('[data-ward]');
+  if (wb) { wardView = wb.dataset.ward; render(); scrollTo(0, 0); return; }
+  if (e.target.closest('[data-wback]')) { wardView = null; render(); return; }
   const c = e.target.closest('.card, .pchip');
   if (c) openDetail(c.dataset.no);
 });
@@ -320,12 +369,15 @@ function renderDetail() {
   el.innerHTML = `
     <div class="det-head">
       <div class="no t${p.triage}">${esc(p.no)}</div>
-      <div class="info"><div class="loc">${LOC[p.loc]?.label} · ${ago(p.locAt)}</div><div class="muted">${KINDS[kindOf(p)]} · ${esc(sexAge(p))}</div></div>
+      <div class="info"><div class="loc">${esc(locLabel(p))} · ${ago(p.locAt)}</div><div class="muted">${KINDS[kindOf(p)]} · ${esc(sexAge(p))}</div></div>
       <button class="btn ghost" data-close>ปิด</button>
     </div>
 
     <div class="field">ย้ายไป
       <div class="locs">${LOCS.map((l) => `<button data-move="${l.id}" class="${p.loc === l.id ? 'cur' : ''} ${l.id === 'dead' ? 'dead' : ''}" ${p.loc === l.id ? 'disabled' : ''}>${l.label}</button>`).join('')}</div>
+      ${p.loc === 'ward' ? `<label class="row wardsel">วอร์ด
+        <select id="ward-sel"><option value="">— ไม่ระบุ (Ward) —</option>${WARDS.map((w) => `<option ${p.ward === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
+      </label>` : ''}
       ${isDead(p) ? `<label class="row small">เสียชีวิตที่
         <select id="dead-loc">${LOCS.filter((l) => !['dead', 'dc'].includes(l.id)).map((l) => `<option value="${l.id}" ${deathLoc(p) === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}</select>
       </label>` : ''}
@@ -350,7 +402,7 @@ function renderDetail() {
     <details>
       <summary>Timeline (${p.moves.length}) – แตะเวลาเพื่อแก้</summary>
       <div class="timeline" style="padding-top:8px">
-        ${p.moves.map((m, i) => `<div class="ev"><span>${i === 0 ? 'มาถึง' : '→ ' + (LOC[m.to]?.label || m.to)}</span>
+        ${p.moves.map((m, i) => `<div class="ev"><span>${i === 0 ? 'มาถึง' : '→ ' + esc(moveLabel(m))}</span>
           <input type="time" data-mi="${i}" value="${toInput(m.at)}"></div>`).join('')}
       </div>
     </details>
@@ -371,6 +423,7 @@ detEl.addEventListener('click', (e) => {
     const patch = { loc: to, locAt: at };
     if (to === 'dead') { patch.deadLoc = p.loc; patch.deadAt = at; }
     else if (isDead(p)) { patch.deadLoc = null; patch.deadAt = null; }
+    if (p.ward) patch.ward = null;
     save(store.move(p.no, { from: p.loc, to, at }, patch));
     detDlg.close();
     toast(`#${p.no} → ${LOC[t.dataset.move].label}`);
@@ -392,6 +445,15 @@ detEl.addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'dx') save(store.update(p.no, { dx: t.value.trim() }));
   else if (t.id === 'dead-loc') save(store.update(p.no, { deadLoc: t.value }));
+  else if (t.id === 'ward-sel') {
+    const w = t.value || null;
+    if (w) {
+      const at = moveAt ?? Date.now();
+      save(store.move(p.no, { from: 'ward', to: 'ward', ward: w, at }, { ward: w, locAt: at }));
+      detDlg.close();
+      toast(`#${p.no} → ${w}`);
+    } else save(store.update(p.no, { ward: null }));
+  }
   else if (t.id === 'age') save(store.update(p.no, { age: t.value.trim() }));
   else if (t.id === 'move-at') moveAt = fromInput(t.value) || null;
   else if (t.dataset.mi != null) {
@@ -416,13 +478,14 @@ function download(name, rows) {
 const hm = (ms) => (ms ? toInput(ms) : '');
 // 1 แถว/เคส: สี, มากี่โมง, เข้า-ออก ER, ไปไหนมาบ้าง
 function exportLog() {
-  const head = ['No', 'ประเภท', 'สี', 'เพศ', 'อายุ', 'Dx', 'มาถึง', 'เข้า ER', 'ออก ER', 'ผ่าน OR', 'ตอนนี้อยู่', 'เสียชีวิตที่', 'เส้นทาง'];
+  const head = ['No', 'ประเภท', 'สี', 'เพศ', 'อายุ', 'Dx', 'มาถึง', 'เข้า ER', 'ออก ER', 'ผ่าน OR', 'ตอนนี้อยู่', 'วอร์ด', 'เสียชีวิตที่', 'เส้นทาง'];
   const rows = Object.values(patients).sort((a, b) => cmpNo(a.no, b.no)).map((p) => {
     const iEr = p.moves.findIndex((m, i) => i > 0 && m.to === 'er');
-    const route = p.moves.map((m) => `${LOC[m.to]?.label || m.to} ${hm(m.at)}`).join(' → ');
+    const route = p.moves.map((m) => `${moveLabel(m)} ${hm(m.at)}`).join(' → ');
+    const lastWard = [...p.moves].reverse().find((m) => m.ward)?.ward || '';
     return [p.no, KINDS[kindOf(p)], TRI[p.triage], p.sex, p.age, p.dx, hm(p.moves[0]?.at),
       iEr > 0 ? hm(p.moves[iEr].at) : '', iEr > 0 ? hm(p.moves[iEr + 1]?.at) : '',
-      wentOR(p) ? 'Y' : '', LOC[p.loc]?.label, isDead(p) ? LOC[deathLoc(p)]?.label : '', route];
+      wentOR(p) ? 'Y' : '', LOC[p.loc]?.label, lastWard, isDead(p) ? LOC[deathLoc(p)]?.label : '', route];
   });
   const d = new Date();
   download(`mrmi-log-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.csv`, [head, ...rows]);
