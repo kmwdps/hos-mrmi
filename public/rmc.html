@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MRMI RMC">
+<title>MRMI RMC</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="rmc.css">
+</head>
+<body>
+
+<!-- ใส่ PIN หลายรพ. -->
+<section id="setup" class="center">
+  <form id="setup-form" class="pin-box">
+    <h1>RMC · ดูอย่างเดียว</h1>
+    <p class="muted">ใส่ PIN ของแต่ละโรงพยาบาล (หน้านี้ไม่มีปุ่มแก้ข้อมูล)</p>
+    <div id="pin-list"></div>
+    <button type="button" class="btn ghost" id="add-pin">＋ เพิ่ม รพ.</button>
+    <button class="btn primary big" type="submit">ดูสรุป</button>
+    <p class="muted small"><a href="./">← กลับหน้าบันทึกข้อมูล</a></p>
+  </form>
+</section>
+
+<!-- Dashboard -->
+<section id="board" hidden>
+  <header class="top">
+    <div class="title">MRMI <span class="muted">· RMC</span></div>
+    <span class="status ro">ดูอย่างเดียว</span>
+    <div class="spacer"></div>
+    <span id="clock" class="muted"></span>
+    <button id="btn-edit" class="btn ghost">แก้ PIN</button>
+  </header>
+  <div id="totals" class="rtotals"></div>
+  <main id="cols" class="rcols"></main>
+</section>
+
+<script type="module" src="rmc.js"></script>
+</body>
+</html>

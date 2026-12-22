@@ -375,10 +375,14 @@ const SECTIONS = [
   ['other', 'Other resources'],
 ];
 const hosp = () => cap.hospital || {};
+// แถวแผนก: แก้ชื่อ เพิ่ม ลบได้ทุกแถว; รายชื่อ Table III เป็นแค่ค่าเริ่มต้น
 function capRows() {
-  const saved = Array.isArray(hosp().table) ? hosp().table : [];
+  const h = hosp();
+  if (Array.isArray(h.rows)) return h.rows;
+  // ข้อมูลรูปแบบเดิม (table = เฉพาะแถวที่กรอก + แถว custom)
+  const saved = Array.isArray(h.table) ? h.table : [];
   const byName = Object.fromEntries(saved.filter((r) => !r.custom).map((r) => [r.name, r]));
-  return [...SPECIALTIES.map((n) => ({ name: n, ...byName[n] })), ...saved.filter((r) => r.custom)];
+  return [...SPECIALTIES.map((n) => ({ ...byName[n], name: n })), ...saved.filter((r) => r.custom).map(({ custom, ...r }) => r)];
 }
 function renderCap() {
   const h = hosp();
@@ -393,23 +397,23 @@ function renderCap() {
         <tr><th rowspan="2">Specialty</th><th rowspan="2">Wards</th><th rowspan="2">Beds</th><th colspan="2">Doctors total</th><th colspan="2">Doctors on call</th><th rowspan="2"></th></tr>
         <tr><th>Specialists</th><th>Residents</th><th>In hospital</th><th>At home</th></tr>
       </thead>
-      <tbody>${capRows().map((r) => `<tr data-row ${r.custom ? 'data-custom' : ''}>
-        <td>${r.custom ? `<input data-k="name" value="${esc(r.name || '')}" placeholder="ชื่อแผนก" autocomplete="off">` : esc(r.name)}</td>
+      <tbody>${capRows().map((r) => `<tr data-row>
+        <td><input data-k="name" class="spname" value="${esc(r.name || '')}" placeholder="ชื่อแผนก" autocomplete="off"></td>
         ${COLS.map((k) => cell(r, k)).join('')}
-        <td>${r.custom ? '<button type="button" class="btn ghost" data-delrow aria-label="ลบ">×</button>' : ''}</td></tr>`).join('')}</tbody>
+        <td><button type="button" class="btn ghost" data-delrow aria-label="ลบแผนก">×</button></td></tr>`).join('')}</tbody>
     </table></div>
     <button type="button" class="btn ghost" data-addrow>＋ เพิ่มแผนก</button>
     ${SECTIONS.map(([k, l]) => `<label class="field">${l}<textarea name="s_${k}" rows="2">${esc(h.sec?.[k] || '')}</textarea></label>`).join('')}`;
 }
 function collectCap() {
   const f = $('#cap-form');
-  const table = [...f.querySelectorAll('[data-row]')].map((tr) => {
-    const r = tr.hasAttribute('data-custom') ? { custom: true } : { name: tr.cells[0].textContent };
+  const rows = [...f.querySelectorAll('[data-row]')].map((tr) => {
+    const r = {};
     tr.querySelectorAll('input[data-k]').forEach((i) => { const v = i.value.trim(); if (v) r[i.dataset.k] = v; });
     return r;
-  }).filter((r) => r.custom || COLS.some((k) => r[k]));
+  });
   return {
-    name: f.elements.hname.value.trim(), total: f.elements.htotal.value.trim(), table,
+    name: f.elements.hname.value.trim(), total: f.elements.htotal.value.trim(), rows, table: null,
     sec: Object.fromEntries(SECTIONS.map(([k]) => [k, f.elements['s_' + k].value.trim()])),
   };
 }
@@ -434,13 +438,17 @@ capDlg.addEventListener('click', (e) => {
   if (e.target === capDlg || e.target.closest('[data-close]')) return capDlg.close();
   if (e.target.closest('[data-addrow]')) {
     saveCap();
-    cap.hospital.table.push({ custom: true });
+    cap.hospital.rows.push({});
     renderCap();
-    $('#cap-form').querySelector('[data-custom]:last-of-type input')?.focus();
+    [...$('#cap-form').querySelectorAll('.spname')].pop()?.focus();
     return;
   }
   const d = e.target.closest('[data-delrow]');
-  if (d) { d.closest('tr').remove(); saveCap(); toast('ลบแผนกแล้ว'); }
+  if (d) {
+    const n = d.closest('tr').querySelector('.spname').value.trim();
+    if (!confirm(`ลบแผนก ${n || '(ไม่มีชื่อ)'} ออกจากตาราง?`)) return;
+    d.closest('tr').remove(); saveCap(); toast('ลบแผนกแล้ว');
+  }
 });
 $('#cap-form').addEventListener('change', () => { saveCap(); toast('บันทึกศักยภาพ รพ. แล้ว'); });
 

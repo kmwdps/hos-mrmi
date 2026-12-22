@@ -41,21 +41,31 @@ async function openDemo(pin, onData, onStatus, onSettings, onLog) {
 const V = '11.0.2';
 const base = `https://www.gstatic.com/firebasejs/${V}/`;
 
+// init ครั้งเดียว: ใช้ร่วมกันได้หลาย PIN (หน้า RMC เปิดหลาย PIN พร้อมกัน)
+let fbInit;
+function initFirebase() {
+  fbInit ??= (async () => {
+    const [{ initializeApp }, { getAuth, signInAnonymously }, fs] = await Promise.all([
+      import(base + 'firebase-app.js'),
+      import(base + 'firebase-auth.js'),
+      import(base + 'firebase-firestore.js'),
+    ]);
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    await auth.authStateReady();
+    if (!auth.currentUser) {
+      try { await signInAnonymously(auth); } catch (e) { console.warn('anon sign-in failed', e); }
+    }
+    const db = fs.initializeFirestore(app, {
+      localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
+    });
+    return { fs, db };
+  })();
+  return fbInit;
+}
+
 async function openFirebase(pin, onData, onStatus, onSettings, onLog) {
-  const [{ initializeApp }, { getAuth, signInAnonymously }, fs] = await Promise.all([
-    import(base + 'firebase-app.js'),
-    import(base + 'firebase-auth.js'),
-    import(base + 'firebase-firestore.js'),
-  ]);
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  await auth.authStateReady();
-  if (!auth.currentUser) {
-    try { await signInAnonymously(auth); } catch (e) { console.warn('anon sign-in failed', e); }
-  }
-  const db = fs.initializeFirestore(app, {
-    localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
-  });
+  const { fs, db } = await initFirebase();
   const col = fs.collection(db, 'events', pin, 'patients');
   fs.onSnapshot(col, { includeMetadataChanges: true }, (snap) => {
     onData(snap.docs.map((d) => d.data()));
