@@ -15,6 +15,27 @@ const LABEL = Object.fromEntries(LOCS);
 const CAP_LOCS = ['or', 'postop', 'icu', 'burn'];
 const WARDS = ['Ortho', 'GenSx', 'VasSx', 'CVT', 'NeuroSx', 'Plastic', 'UroSx', 'PedSx', 'OB-Gyn', 'ENT', 'Eye', 'Med', 'Ped'];
 const TRI = [[1, 'แดง'], [2, 'เหลือง'], [3, 'เขียว'], [4, 'ดำ']];
+// สถานะแผนจาก Log event (ต้องตรงกับ planStatus ใน app.js)
+function planStatus(list) {
+  const ev = list.filter((e) => e.type).sort((a, b) => (a.at - b.at) || (a.createdAt - b.createdAt));
+  let st = null;
+  for (const e of ev) {
+    if (e.type === 'close') st = { closed: true, at: e.at };
+    else {
+      if (!st || st.closed) st = { notify: false, hsg: false, alert: null };
+      if (e.type === 'notify') st.notify = true;
+      else if (e.type === 'hsg') st.hsg = true;
+      else st.alert = e.type;
+    }
+  }
+  return st;
+}
+function planChips(st) {
+  if (!st) return '<span class="muted small">ยังไม่มีสถานะแผน</span>';
+  if (st.closed) return '<span class="pchipst closed">ปิดแผน</span>';
+  return [st.hsg ? '<span class="pchipst hsg">HSG ✓</span>' : st.notify ? '<span class="pchipst notify">รับแจ้งเหตุ</span>' : '',
+    st.alert ? `<span class="pchipst a-${st.alert}">${st.alert[0].toUpperCase() + st.alert.slice(1)} alert</span>` : ''].join(' ');
+}
 const kindOf = (p) => p.kind || 'MI';
 const isMI = (p) => kindOf(p) === 'MI';
 const seen = (p) => p.loc !== 'triage';
@@ -162,6 +183,7 @@ function col(pin, h) {
   return `<section class="rcol">
     <div class="rhead"><div><div class="rname">${esc(name || 'PIN ' + pin)}</div>${name ? `<div class="muted small">PIN ${esc(pin)}</div>` : ''}</div>
       <div class="rhr"><span class="rst ${stCls}">${stText}</span><button class="btn ghost rcap" data-hc="${esc(pin)}">ศักยภาพ รพ.</button></div></div>
+    <div class="rplan">${planChips(planStatus(h.logs))}</div>
     <div class="rtiles">${tiles}</div>
     <div class="rline"><span>MI <b>${mi.length}</b></span><span>non-MI/Refer <b>${all.length - mi.length}</b></span><span>ผ่าน OR <b>${orAll.length}</b></span><span>เสียชีวิต <b>${dead.length}</b></span></div>
     <div class="rsec">ตอนนี้อยู่ที่</div>

@@ -58,3 +58,13 @@
 .captable.ro td:last-child { width: auto; border: 1px solid var(--line); }
 .captable.ro td:first-child { font-weight: 600; white-space: nowrap; }
 .resv { color: #b45309; font-weight: 700; }
+
+/* สถานะแผน + ปุ่มเหตุการณ์สำคัญ */
+.pchipst { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 800; font-size: 14px; white-space: nowrap; }
+.pchipst.hsg { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.pchipst.notify { background: #e0e7ff; color: #3730a3; }
+.pchipst.a-green { background: var(--t3); color: #fff; }
+.pchipst.a-yellow { background: var(--t2); color: #111; }
+.pchipst.a-red { background: var(--t1); color: #fff; }
+.pchipst.closed { background: #374151; color: #fff; }
+.rplan { display: flex; flex-wrap: wrap; gap: 6px; }

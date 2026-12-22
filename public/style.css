@@ -396,3 +396,22 @@ dialog.wide { width: min(980px, 96vw); }
 .locs button.go:disabled { background: #f3f4f6; color: #9ca3af; border-color: var(--line); cursor: default; }
 .locs button.pick { box-shadow: 0 0 0 3px var(--accent); }
 .locs button.dead.pick { background: #fee2e2; color: #111; border-color: #111; }
+
+/* สถานะแผน + ปุ่มเหตุการณ์สำคัญ */
+.pchipst { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 800; font-size: 14px; white-space: nowrap; }
+.pchipst.hsg { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.pchipst.notify { background: #e0e7ff; color: #3730a3; }
+.pchipst.a-green { background: var(--t3); color: #fff; }
+.pchipst.a-yellow { background: var(--t2); color: #111; }
+.pchipst.a-red { background: var(--t1); color: #fff; }
+.pchipst.closed { background: #374151; color: #fff; }
+.tab.planst { display: flex; flex-direction: column; gap: 4px; justify-content: center; align-items: flex-start; min-width: 0; }
+.kevs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.kev { font: inherit; font-weight: 700; font-size: 16px; padding: 10px 14px; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+.kev.k-hsg { border-color: #86efac; } .kev.k-notify { border-color: #a5b4fc; }
+.kev.k-green { background: var(--t3); color: #fff; border-color: var(--t3); }
+.kev.k-yellow { background: var(--t2); color: #111; border-color: var(--t2); }
+.kev.k-red { background: var(--t1); color: #fff; border-color: var(--t1); }
+.kev.k-close { background: #374151; color: #fff; border-color: #374151; }
+.kev-note { flex-basis: 100%; }
+.kev-note .pchipst { font-size: 12px; padding: 1px 8px; }

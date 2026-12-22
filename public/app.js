@@ -56,6 +56,29 @@ const countBy = (ps, fn) => {
 
 const CAP_LOCS = ['or', 'postop', 'icu', 'burn'];
 let logs = []; // บันทึกเหตุการณ์ [{id, at, text, createdAt}]
+// เหตุการณ์สำคัญ (ปุ่มลัดใน Log event) → สถานะแผนที่ tab บน และหน้า RMC
+const KEY_EVENTS = [['notify', 'รับแจ้งเหตุ'], ['hsg', 'จัดตั้ง HSG'], ['green', 'Green alert'], ['yellow', 'Yellow alert'], ['red', 'Red alert'], ['close', 'ปิดแผน']];
+// ไล่ตามเวลา: ปิดแผน = รีเซ็ต; หลังปิดแล้วกด alert/HSG ใหม่ = เปิดแผนใหม่ (ต้องตรงกับ rmc.js)
+function planStatus(list) {
+  const ev = list.filter((e) => e.type).sort((a, b) => (a.at - b.at) || (a.createdAt - b.createdAt));
+  let st = null;
+  for (const e of ev) {
+    if (e.type === 'close') st = { closed: true, at: e.at };
+    else {
+      if (!st || st.closed) st = { notify: false, hsg: false, alert: null };
+      if (e.type === 'notify') st.notify = true;
+      else if (e.type === 'hsg') st.hsg = true;
+      else st.alert = e.type;
+    }
+  }
+  return st;
+}
+function planChips(st) {
+  if (!st) return '';
+  if (st.closed) return '<span class="pchipst closed">ปิดแผน</span>';
+  return [st.hsg ? '<span class="pchipst hsg">HSG ✓</span>' : st.notify ? '<span class="pchipst notify">รับแจ้งเหตุ</span>' : '',
+    st.alert ? `<span class="pchipst a-${st.alert}">${st.alert[0].toUpperCase() + st.alert.slice(1)} alert</span>` : ''].join('');
+}
 let logAt = null; // เวลาในฟอร์ม log ที่ผู้ใช้แก้ (null = now)
 const WARDS = ['Ortho', 'GenSx', 'VasSx', 'CVT', 'NeuroSx', 'Plastic', 'UroSx', 'PedSx', 'OB-Gyn', 'ENT', 'Eye', 'Med', 'Ped'];
 const wkey = (w) => 'ward_' + w; // key ใน settings/capacity
@@ -141,6 +164,8 @@ function render() {
   });
   tabs.push(`<button class="tab ${tab === 'sum' ? 'on' : ''}" data-tab="sum"><span class="n">${all.length}</span><span class="l">สรุป</span><span class="dots"></span></button>`);
   tabs.push(`<button class="tab logtab ${tab === 'log' ? 'on' : ''}" data-tab="log"><span class="n">${logs.length}</span><span class="l">Log event</span><span class="dots"></span></button>`);
+  const ps0 = planStatus(logs);
+  if (ps0) tabs.unshift(`<button class="tab planst" data-tab="log" title="สถานะแผน (จาก Log event)">${planChips(ps0)}</button>`);
   $('#tabs').innerHTML = tabs.join('');
 
   if (tab === 'log') return renderLog();
@@ -323,7 +348,10 @@ function renderLog() {
   // ไม่ redraw ขณะพิมพ์ในหน้า log
   if ($('#main').contains(document.activeElement) && document.activeElement.matches('input, textarea')) return;
   const list = [...logs].sort((a, b) => (b.at - a.at) || (b.createdAt - a.createdAt));
-  $('#main').innerHTML = `<form id="log-form" class="logform">
+  const st = planStatus(logs);
+  $('#main').innerHTML = `<div class="kevs">${KEY_EVENTS.map(([k, l]) => `<button class="kev k-${k}" data-kev="${k}">${l}</button>`).join('')}
+      <span class="kev-note muted small">แตะ = บันทึกเหตุการณ์ด้วยเวลาในช่องด้านล่าง · สถานะตอนนี้: ${planChips(st) || '—'}</span></div>
+    <form id="log-form" class="logform">
       <input id="log-at" type="time" value="${toInput(logAt ?? Date.now())}">
       <button type="button" class="btn ghost" id="log-now">Now</button>
       <textarea id="log-text" rows="2" placeholder="พิมพ์เหตุการณ์ที่เกิด เช่น ประกาศ MRMI, เปิด OR ห้อง 2, Heli ลงจอด"></textarea>
@@ -341,15 +369,21 @@ $('#main').addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('#log-text').value.trim();
   if (!text) return $('#log-text').focus();
+  addLog(text);
+});
+function addLog(text, type) {
   const now = Date.now();
   const at = logAt ? fromInput($('#log-at').value) : now;
   const entry = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), at, text, createdAt: now };
+  if (type) entry.type = type;
   logs = [...logs, entry];
   logAt = null;
   document.activeElement?.blur();
   renderLog();
+  render();
   save(store.addLog(entry));
-});
+  if (type) toast(`บันทึก: ${text} ${toInput(at)}`);
+}
 $('#main').addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'log-at') { logAt = t.value ? 1 : null; return; }
@@ -361,6 +395,12 @@ $('#main').addEventListener('change', (e) => {
   if (t.matches('.lx')) save(store.updateLog(id, { text: t.value.trim() }));
 });
 $('#main').addEventListener('click', (e) => {
+  const kv = e.target.closest('[data-kev]');
+  if (kv) {
+    const [k, l] = KEY_EVENTS.find(([x]) => x === kv.dataset.kev);
+    if (k === 'close' && !confirm('บันทึก "ปิดแผน"?')) return;
+    return addLog(l, k);
+  }
   if (e.target.id === 'log-now') { logAt = null; $('#log-at').value = toInput(Date.now()); return; }
   if (e.target.id === 'log-export') return exportEvents();
   const d = e.target.closest('.ld');
