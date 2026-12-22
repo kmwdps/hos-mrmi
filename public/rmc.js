@@ -19,9 +19,9 @@ const kindOf = (p) => p.kind || 'MI';
 const isMI = (p) => kindOf(p) === 'MI';
 const seen = (p) => p.loc !== 'triage';
 const wentOR = (p) => (p.moves || []).some((m, i) => i > 0 && m.to === 'or');
-const capOf = (cap, key, ps) => {
+const capOf = (cap, key, ps, nres = 0) => {
   const max = Number(cap[key]) || 0, pre = Number(cap['pre_' + key]) || 0, used = pre + ps.length;
-  return { max, pre, drill: ps.length, used, free: max - used };
+  return { max, pre, drill: ps.length, used, nres, free: max - used - nres };
 };
 const freeText = (c) => (!c.max ? '—' : c.free > 0 ? `ว่าง ${c.free}` : c.free === 0 ? 'เต็ม' : `เกิน ${-c.free}`);
 const freeCls = (c) => (!c.max ? '' : c.free > 0 ? 'ok' : c.free === 0 ? 'full' : 'over');
@@ -149,8 +149,8 @@ function col(pin, h) {
       <td class="dots">${TRI.map(([t]) => ps.filter((p) => isMI(p) && p.triage == t).map(() => `<i class="t${t}"></i>`).join('')).join('')}</td></tr>`;
   }).join('');
   const beds = CAP_LOCS.map((id) => {
-    const c = capOf(h.cap, id, all.filter((p) => p.loc === id));
-    return `<div class="rbed"><span>${LABEL[id]}</span><b class="${freeCls(c)}">${freeText(c)}</b><small>${c.max ? `${c.used}/${c.max}` : ''}</small></div>`;
+    const c = capOf(h.cap, id, all.filter((p) => p.loc === id), all.filter((p) => p.resv?.[id] && p.loc !== id).length);
+    return `<div class="rbed"><span>${LABEL[id]}</span><b class="${freeCls(c)}">${freeText(c)}</b><small>${c.max ? `${c.used}/${c.max}` : ''}${c.nres ? ` <span class="resv">จอง ${c.nres}</span>` : ''}</small></div>`;
   }).join('');
   const wards = WARDS.map((w) => [w, capOf(h.cap, 'ward_' + w, all.filter((p) => p.loc === 'ward' && p.ward === w))])
     .filter(([, c]) => c.max || c.drill)

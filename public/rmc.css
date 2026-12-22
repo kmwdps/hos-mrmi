@@ -57,3 +57,4 @@
 .hc-sec { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 2px; }
 .captable.ro td:last-child { width: auto; border: 1px solid var(--line); }
 .captable.ro td:first-child { font-weight: 600; white-space: nowrap; }
+.resv { color: #b45309; font-weight: 700; }

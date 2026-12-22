@@ -64,14 +64,17 @@ const locLabel = (p) => (p.loc === 'ward' && p.ward ? `Ward · ${p.ward}` : LOC[
 const moveLabel = (m) => m.ward || LOC[m.to]?.label || m.to;
 let cap = {}; // { or: 4, icu: 6 } แชร์ทุกเครื่องผ่าน settings/capacity
 // used = คนไข้เดิม (นอนอยู่ก่อน drill, ใส่เอง) + คนไข้ drill ในจุดนั้น
-function capOf(key, ps) {
+// resv = ผู้ป่วยที่จองเตียงจุดนี้ไว้ (ยังไม่ได้ย้ายเข้า): หักจากเตียงว่างด้วย
+function capOf(key, ps, resv = []) {
   const max = Number(cap[key]) || 0;
   const pre = Number(cap['pre_' + key]) || 0;
   const used = pre + ps.length;
-  return { key, max, pre, drill: ps.length, used, free: max - used, ps };
+  return { key, max, pre, drill: ps.length, used, nres: resv.length, resv, free: max - used - resv.length, ps };
 }
+const hasResv = (p, id) => !!p.resv?.[id] && p.loc !== id;
+const resvOf = (p) => CAP_LOCS.filter((id) => hasResv(p, id));
 const usedSplit = (c) => [c.pre ? `เดิม <b>${c.pre}</b>` : '', c.drill ? kindSplit(c.ps) : ''].filter(Boolean).join(' · ');
-const capInfo = (id, all) => capOf(id, all.filter((p) => p.loc === id));
+const capInfo = (id, all) => capOf(id, all.filter((p) => p.loc === id), all.filter((p) => hasResv(p, id)));
 const wardInfo = (w, all) => capOf(wkey(w), all.filter((p) => p.loc === 'ward' && p.ward === w));
 // "MI 2 · non-MI 1" (Refer แสดงเมื่อมี)
 const kindSplit = (ps) => Object.entries(KINDS)
@@ -131,7 +134,7 @@ function render() {
     const c = CAP_LOCS.includes(l.id) ? capInfo(l.id, all) : null;
     if (c && c.max) {
       return `<button class="tab ${tab === l.id ? 'on' : ''}" data-tab="${l.id}">
-        <span class="n">${ps.length}</span><span class="l">${l.label}</span><span class="cap ${freeCls(c)}">${freeText(c)}</span></button>`;
+        <span class="n">${ps.length}</span><span class="l">${l.label}</span><span class="cap ${freeCls(c)}">${freeText(c)}${c.nres ? ` · จอง ${c.nres}` : ''}</span></button>`;
     }
     return `<button class="tab ${tab === l.id ? 'on' : ''}" data-tab="${l.id}">
       <span class="n">${ps.length}</span><span class="l">${l.label}</span><span class="dots">${ps.length <= 20 ? dots : ''}</span></button>`;
@@ -149,7 +152,9 @@ function render() {
     .sort((a, b) => (b.locAt - a.locAt) || cmpNo(b.no, a.no));
   const bar = CAP_LOCS.includes(tab) ? capBar(tab, LOC[tab].label, capInfo(tab, all))
     : (ps.length ? `<div class="kindbar">${kindSplit(ps)}</div>` : '');
-  $('#main').innerHTML = bar + (ps.length
+  const rs = CAP_LOCS.includes(tab) ? all.filter((p) => hasResv(p, tab)).sort((a, b) => a.resv[tab] - b.resv[tab]) : [];
+  const resvSec = rs.length ? `<div class="sec resv">จองไว้ ${rs.length} <span class="muted small">— ยังไม่ได้ย้ายเข้า · แตะเพื่อย้ายหรือยกเลิกจอง</span></div><div class="grid resvgrid">${rs.map(card).join('')}</div><div class="sec">อยู่ใน ${LOC[tab].label} ${ps.length}</div>` : '';
+  $('#main').innerHTML = bar + resvSec + (ps.length
     ? `<div class="grid">${ps.map(card).join('')}</div>`
     : `<div class="empty">ไม่มีผู้ป่วยใน ${LOC[tab].label}</div>`);
 }
@@ -190,7 +195,7 @@ function stepper(key, label, val, title) {
 function capBar(id, label, c) {
   return `<div class="capbar">
     <div class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : 'ยังไม่ตั้งจำนวนเตียง'}</div>
-    <div class="muted">ใช้ ${c.used}${c.max ? ` / ${c.max}` : ''} เตียง${c.used ? ` (${usedSplit(c)})` : ''}</div>
+    <div class="muted">ใช้ ${c.used}${c.max ? ` / ${c.max}` : ''} เตียง${c.used ? ` (${usedSplit(c)})` : ''}${c.nres ? ` · <span class="resv">จอง ${c.nres}</span>` : ''}</div>
     <div class="spacer"></div>
     ${stepper('pre_' + id, label + ' คนไข้เดิม', c.pre, 'คนไข้เดิม')}
     ${stepper(id, label + ' max เตียง', c.max, 'Max เตียง')}
@@ -198,10 +203,13 @@ function capBar(id, label, c) {
 }
 
 function card(p) {
+  const rv = resvOf(p);
   const sub = [p.dx && `Dx: ${esc(p.dx)}`, isDead(p) && `เสียชีวิตที่ ${LOC[deathLoc(p)]?.label}`].filter(Boolean).join('  ');
+  const rb = rv.length ? `<span class="rbadge">จอง ${rv.map((id) => LOC[id].label).join(', ')}</span> ` : '';
+  const here = tab !== p.loc ? `<span class="muted">@ ${esc(locLabel(p))}</span> ` : '';
   return `<button class="card" data-no="${esc(p.no)}">
     <div class="no t${p.triage}">${esc(p.no)}</div>
-    <div class="body"><div class="meta">${kindOf(p) !== 'MI' ? `<span class="kbadge">${KINDS[kindOf(p)]}</span> ` : ''}${esc(sexAge(p))}</div><div class="dx">${sub || '&nbsp;'}</div></div>
+    <div class="body"><div class="meta">${here}${kindOf(p) !== 'MI' ? `<span class="kbadge">${KINDS[kindOf(p)]}</span> ` : ''}${esc(sexAge(p))}</div><div class="dx">${rb}${sub || (rb ? '' : '&nbsp;')}</div></div>
     <div class="time"><b>${ago(p.locAt)}</b>ตั้งแต่ ${hhmm(p.locAt)}</div>
   </button>`;
 }
@@ -239,7 +247,7 @@ function renderSummary(everyone) {
       ${CAP_LOCS.map((id) => { const c = capInfo(id, everyone); return `<div class="bedrow"><b>${LOC[id].label}</b>
         <span class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : '—'}</span>
         <span class="muted">${c.max ? `ใช้ ${c.used}/${c.max}` : (c.used ? `ใช้ ${c.used} · ` : '') + 'ตั้ง max ใน tab ' + LOC[id].label}</span></div>
-        ${c.used ? `<div class="muted small bedsplit">${usedSplit(c)}</div>` : ''}`; }).join('')}
+        ${c.used || c.nres ? `<div class="muted small bedsplit">${[usedSplit(c), c.nres ? `<span class="resv">จอง <b>${c.nres}</b></span>` : ''].filter(Boolean).join(' · ')}</div>` : ''}`; }).join('')}
       ${(() => {
         const ws = WARDS.map((w) => [w, wardInfo(w, everyone)]).filter(([, c]) => c.used || c.max);
         const un = everyone.filter((p) => p.loc === 'ward' && !p.ward).length;
@@ -536,6 +544,10 @@ function renderDetail() {
       </span>
     </div>
 
+    <div class="field">จองเตียง <span class="muted small">(แตะเพื่อจอง/ยกเลิก · ย้ายเข้าจริงแล้วการจองหายเอง · ไป Ward, D/C, Dead = ยกเลิกทั้งหมด)</span>
+      <div class="locs resvbtns">${CAP_LOCS.map((id) => `<button data-resv="${id}" class="${hasResv(p, id) ? 'on' : ''}" ${p.loc === id || ['dead', 'dc'].includes(p.loc) ? 'disabled' : ''}>${hasResv(p, id) ? '✓ จอง ' : ''}${LOC[id].label}${hasResv(p, id) ? ` <small>${hhmm(p.resv[id])}</small>` : ''}</button>`).join('')}</div>
+    </div>
+
     <label class="field">Dx <input id="dx" value="${esc(p.dx)}" placeholder="เติมทีหลังได้" autocomplete="off"></label>
 
     <details>
@@ -573,9 +585,20 @@ detEl.addEventListener('click', (e) => {
     if (to === 'dead') { patch.deadLoc = p.loc; patch.deadAt = at; }
     else if (isDead(p)) { patch.deadLoc = null; patch.deadAt = null; }
     if (p.ward) patch.ward = null;
+    if (p.resv && Object.keys(p.resv).length) {
+      const r = { ...p.resv };
+      delete r[to];
+      // ย้ายเข้าจริง = ใช้การจองนั้นแล้ว; ไป Ward / D/C / Dead = ยกเลิกการจองทั้งหมด
+      patch.resv = ['ward', 'dc', 'dead'].includes(to) ? {} : r;
+    }
     save(store.move(p.no, { from: p.loc, to, at }, patch));
     detDlg.close();
     toast(`#${p.no} → ${LOC[t.dataset.move].label}`);
+  } else if (t.dataset.resv) {
+    const id = t.dataset.resv, r = { ...(p.resv || {}) };
+    if (r[id]) delete r[id]; else r[id] = Date.now();
+    save(store.update(p.no, { resv: r }));
+    toast(r[id] ? `#${p.no} จอง ${LOC[id].label}` : `#${p.no} ยกเลิกจอง ${LOC[id].label}`);
   } else if (t.dataset.tri) {
     save(store.update(p.no, { triage: Number(t.dataset.tri) }));
   } else if (t.dataset.kind) {
