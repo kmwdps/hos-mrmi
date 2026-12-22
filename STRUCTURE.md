@@ -1,0 +1,92 @@
+# Structure — MRMI Patient Tracking
+
+Plain HTML/CSS/JS (ES modules). There is no framework, no build step and no npm dependencies for the app. Firebase SDK v11.0.2 is loaded from the gstatic CDN at runtime.
+
+## Files
+
+```
+hos-mrmi/
+├── public/                 # everything served by Firebase Hosting
+│   ├── index.html          # markup: PIN screen, app shell, register + detail dialogs
+│   ├── style.css           # all styles; iPad-first, @media (max-width: 600px) for phones
+│   ├── app.js              # UI + logic (render, register, detail sheet, summary, export)
+│   ├── store.js            # data layer: Firebase or DEMO (localStorage), same API
+│   ├── firebase-config.js  # Firebase web config; placeholder "YOUR_..." => DEMO mode
+│   └── .gitkeep            # leftover from first GitHub web upload, harmless
+├── firebase.json           # hosting (public/, no-cache headers) + firestore rules path
+├── firestore.rules         # security rules
+├── README.md               # Thai usage/setup guide
+├── HANDOFF.md              # current status, decisions, next steps
+└── STRUCTURE.md            # this file
+```
+
+`.claude/` holds local preview config and is git-ignored.
+
+## store.js API
+
+`openEvent(pin, onData, onStatus, onSettings)` resolves to:
+
+| method | does |
+|---|---|
+| `create(p)` | write a new patient doc (id = `p.no`) |
+| `update(no, patch)` | merge fields, sets `updatedAt` |
+| `move(no, move, patch)` | append to `moves` (arrayUnion) and merge patch |
+| `remove(no)` | delete patient |
+| `saveSettings(patch)` | merge into `settings/capacity` |
+
+Callbacks:
+- `onData(patients[])` fires on every snapshot.
+- `onStatus` reports `online` / `offline` / `pending` / `demo` / `error`.
+- `onSettings({or, icu})`.
+
+DEMO mode stores data in localStorage key `mrmi-demo-{PIN}` (and `-settings`). It syncs across tabs on one device through BroadcastChannel.
+
+## Firestore data model
+
+```
+events/{PIN}/patients/{no}
+  no          string   card number (also doc id; "/ . # $ [ ]" replaced by "-")
+  kind        "MI" | "nonMI" | "refer"   (missing => treated as MI)
+  sex         "M" | "F" | ""
+  age         string   ("" = unknown)
+  triage      1 | 2 | 3 | 4   (red / yellow / green / black)
+  loc         "triage" | "er" | "or" | "icu" | "ward" | "dc" | "dead"
+  locAt       number   epoch ms when entered current loc
+  dx          string
+  moves       [{ to, at, from? }]   first entry = arrival {to:"triage", at}
+  deadLoc     string | null   loc before moving to "dead" (editable)
+  deadAt      number | null
+  createdAt, updatedAt   number epoch ms
+
+events/{PIN}/settings/capacity
+  or          number   max OR beds (0/missing = not set)
+  icu         number   max ICU beds
+```
+
+## Derived values (app.js)
+
+| name | rule |
+|---|---|
+| examined (`seenER`) | `loc !== "triage"` |
+| passed OR (`wentOR`) | any move (after arrival) with `to === "or"` |
+| dead (`isDead`) | `loc === "dead"` |
+| death location (`deathLoc`) | `deadLoc`, else `from` of the last move into dead, else `"triage"` |
+| free beds (`capInfo`) | `max - count(loc === id)`, counts **all** kinds |
+| summary counts | **MI only**; non-MI / Refer listed separately at bottom |
+| ER in / ER out (export) | time of first move into ER / time of the next move after it |
+
+## Security rules (summary)
+
+- Read and write are allowed only for an authenticated user (anonymous auth) on:
+  - `events/{pin}/patients/{no}`
+  - `events/{pin}/settings/{doc}`
+- Both paths also require `pin.size() >= 4`.
+- There is no rule for `events/{pin}` itself, so clients cannot list events or PINs.
+
+## Deploy
+
+```bash
+firebase deploy                    # hosting + rules
+firebase deploy --only hosting     # web files only
+git push                           # remote uses SSH alias github-kmwdps
+```
