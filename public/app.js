@@ -29,6 +29,30 @@ const ago = (ms) => {
 const cmpNo = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 const sexAge = (p) => [p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : '', p.age !== '' && p.age != null ? `${p.age} ปี` : ''].filter(Boolean).join(' · ') || '—';
 
+const DEAD_RE = /dead|เสียชีวิต|ตาย/i;
+const isDead = (p) => DEAD_RE.test(p.dispo || '');
+const wentOR = (p) => p.moves.some((m, i) => i > 0 && m.to === 'or');
+// จุดที่เสียชีวิต: บันทึกตอนกด Dead; ถ้าไม่มี ใช้จุดล่าสุดที่ไม่ใช่ Forensic/D/C
+const deathLoc = (p) => p.deadLoc || [...p.moves].reverse().find((m) => !['forensic', 'dc'].includes(m.to))?.to || p.loc;
+function dispoPatch(p, v) {
+  const patch = { dispo: v };
+  const dead = DEAD_RE.test(v);
+  if (dead && !isDead(p)) {
+    patch.deadLoc = ['forensic', 'dc'].includes(p.loc) ? deathLoc({ ...p, deadLoc: null }) : p.loc;
+    patch.deadAt = Date.now();
+  } else if (!dead && isDead(p)) {
+    patch.deadLoc = null;
+    patch.deadAt = null;
+  }
+  return patch;
+}
+const pchip = (p, extra = '') => `<button class="pchip t${p.triage}" data-no="${esc(p.no)}">${esc(p.no)}${extra}</button>`;
+const countBy = (ps, fn) => {
+  const m = {};
+  ps.forEach((p) => { const k = fn(p); m[k] = (m[k] || 0) + 1; });
+  return LOCS.filter((l) => m[l.id]).map((l) => `<span><b>${m[l.id]}</b> ${l.label}</span>`).join('') || '<span class="muted">—</span>';
+};
+
 let store = null;
 let patients = {};
 let tab = 'triage';
@@ -107,11 +131,28 @@ function renderSummary(all) {
     return `<tr><td>${l.label}</td>${[1, 2, 3, 4].map((t) => cell(ps.filter((p) => p.triage == t).length)).join('')}<td><b>${ps.length}</b></td></tr>`;
   }).join('');
   const tot = [1, 2, 3, 4].map((t) => all.filter((p) => p.triage == t).length);
-  $('#main').innerHTML = `<div class="summary"><table>
+  const bySev = (a, b) => (a.triage - b.triage) || cmpNo(a.no, b.no);
+  const orPs = all.filter(wentOR).sort(bySev);
+  const deadPs = all.filter(isDead).sort(bySev);
+  $('#main').innerHTML = `<div class="sum-wrap"><div class="summary"><table>
     <thead><tr><th>จุด</th>${[1, 2, 3, 4].map((t) => `<th class="t${t}">${TRI[t]}</th>`).join('')}<th>รวม</th></tr></thead>
     <tbody>${rows}</tbody>
     <tfoot><tr><td>รวม</td>${tot.map((n) => `<td>${n}</td>`).join('')}<td>${all.length}</td></tr></tfoot>
-  </table></div>`;
+  </table></div>
+  <div class="stats">
+    <div class="stat">
+      <div class="k">ผ่าน OR (สะสม)</div>
+      <div class="v">${orPs.length}</div>
+      <div class="by"><span class="muted">ตอนนี้อยู่:</span>${countBy(orPs, (p) => p.loc)}</div>
+      <div class="pchips">${orPs.map((p) => pchip(p, ` <small>→ ${LOC[p.loc]?.label}</small>`)).join('')}</div>
+    </div>
+    <div class="stat">
+      <div class="k">เสียชีวิต</div>
+      <div class="v">${deadPs.length}</div>
+      <div class="by"><span class="muted">เสียชีวิตที่:</span>${countBy(deadPs, deathLoc)}</div>
+      <div class="pchips">${deadPs.map((p) => pchip(p, ` <small>@ ${LOC[deathLoc(p)]?.label}</small>`)).join('')}</div>
+    </div>
+  </div></div>`;
 }
 
 $('#tabs').addEventListener('click', (e) => {
@@ -119,7 +160,7 @@ $('#tabs').addEventListener('click', (e) => {
   if (b) { tab = b.dataset.tab; render(); }
 });
 $('#main').addEventListener('click', (e) => {
-  const c = e.target.closest('.card');
+  const c = e.target.closest('.card, .pchip');
   if (c) openDetail(c.dataset.no);
 });
 setInterval(() => { if (!document.hidden && tab !== 'sum') render(); }, 30000);
@@ -206,6 +247,9 @@ function renderDetail() {
     <div class="field">Disposition
       <div class="chips">${DISPO.map((d) => `<button data-dispo="${esc(d)}" class="${p.dispo === d ? 'on' : ''}">${esc(d)}</button>`).join('')}</div>
       <input id="dispo" value="${esc(p.dispo)}" placeholder="หรือพิมพ์เอง" autocomplete="off">
+      ${isDead(p) ? `<label class="row small">เสียชีวิตที่
+        <select id="dead-loc">${LOCS.filter((l) => !['forensic', 'dc'].includes(l.id)).map((l) => `<option value="${l.id}" ${deathLoc(p) === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}</select>
+      </label>` : ''}
     </div>
 
     <details>
@@ -242,7 +286,7 @@ detEl.addEventListener('click', (e) => {
     toast(`#${p.no} → ${LOC[t.dataset.move].label}`);
   } else if (t.dataset.dispo) {
     const v = p.dispo === t.dataset.dispo ? '' : t.dataset.dispo;
-    save(store.update(p.no, { dispo: v }));
+    save(store.update(p.no, dispoPatch(p, v)));
   } else if (t.dataset.tri) {
     save(store.update(p.no, { triage: Number(t.dataset.tri) }));
   } else if (t.dataset.sex) {
@@ -258,7 +302,8 @@ detEl.addEventListener('change', (e) => {
   if (!p) return;
   const t = e.target;
   if (t.id === 'dx') save(store.update(p.no, { dx: t.value.trim() }));
-  else if (t.id === 'dispo') save(store.update(p.no, { dispo: t.value.trim() }));
+  else if (t.id === 'dispo') save(store.update(p.no, dispoPatch(p, t.value.trim())));
+  else if (t.id === 'dead-loc') save(store.update(p.no, { deadLoc: t.value }));
   else if (t.id === 'age') save(store.update(p.no, { age: t.value.trim() }));
   else if (t.id === 'move-at') moveAt = fromInput(t.value) || null;
   else if (t.dataset.mi != null) {
@@ -285,11 +330,11 @@ function download(name, rows) {
 const stamp = () => toInput(Date.now()).replace(/[-:T]/g, '').slice(0, 12);
 const sorted = () => Object.values(patients).sort((a, b) => cmpNo(a.no, b.no));
 $('#exp-patients').onclick = () => {
-  const head = ['no', 'sex', 'age', 'triage', 'triage_color', 'current_location', 'dx', 'disposition', 'arrival',
+  const head = ['no', 'sex', 'age', 'triage', 'triage_color', 'current_location', 'dx', 'disposition', 'went_or', 'dead', 'death_location', 'arrival',
     ...LOCS.filter((l) => l.id !== 'triage').map((l) => `first_${l.id}`)];
   const rows = sorted().map((p) => {
     const first = (id) => p.moves.find((m, i) => i > 0 && m.to === id)?.at;
-    return [p.no, p.sex, p.age, p.triage, TRI[p.triage], LOC[p.loc]?.label, p.dx, p.dispo, iso(p.moves[0]?.at),
+    return [p.no, p.sex, p.age, p.triage, TRI[p.triage], LOC[p.loc]?.label, p.dx, p.dispo, wentOR(p) ? 1 : 0, isDead(p) ? 1 : 0, isDead(p) ? LOC[deathLoc(p)]?.label : '', iso(p.moves[0]?.at),
       ...LOCS.filter((l) => l.id !== 'triage').map((l) => iso(first(l.id)))];
   });
   download(`mrmi-patients-${stamp()}.csv`, [head, ...rows]);
