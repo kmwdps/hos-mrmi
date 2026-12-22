@@ -98,7 +98,7 @@ $('#pin-form').addEventListener('submit', async (e) => {
   $('#app').hidden = false;
   $('#event-label').textContent = `· PIN ${pin}`;
   try {
-    store = await openEvent(pin, onData, onStatus, (v) => { cap = v || {}; render(); fillCap(); },
+    store = await openEvent(pin, onData, onStatus, (v) => { cap = v || {}; render(); fillCap(); showHosp(); },
       (l) => { logs = l; render(); });
   } catch (err) {
     console.error(err);
@@ -414,10 +414,13 @@ function collectCap() {
   };
 }
 let lastCap = '';
+// ชื่อ รพ. ต่อท้าย PIN ที่หัวจอ
+function showHosp() { const n = cap.hospital?.name || ''; $('#hosp-label').textContent = n ? ` · ${n}` : ''; }
 function saveCap() {
   const v = collectCap();
   lastCap = JSON.stringify(v);
   cap = { ...cap, hospital: v };
+  showHosp();
   save(store.saveSettings({ hospital: v }));
 }
 // ข้อมูลจากเครื่องอื่น: วาดใหม่เมื่อไม่ได้พิมพ์อยู่

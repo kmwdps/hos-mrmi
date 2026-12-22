@@ -356,3 +356,11 @@ dialog.wide { width: min(980px, 96vw); }
 #cap-form > *, #cap-body { min-width: 0; }
 #cap-body { display: grid; gap: 14px; }
 @media (max-width: 600px) { .caphead { grid-template-columns: 1fr; } }
+#hosp-label { font-weight: 700; color: var(--ink); }
+@media (max-width: 600px) { .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hosp-label { font-size: 15px; } }
+@media (max-width: 600px) {
+  .lg { display: none; }
+  .top .title { flex: 1 1 auto; }
+  .top .spacer { display: none; }
+  #status { flex-shrink: 0; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
