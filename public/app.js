@@ -363,24 +363,83 @@ $('#main').addEventListener('click', (e) => {
 });
 $('#main').addEventListener('focusout', () => { if (tab === 'log') setTimeout(() => { if (!$('#main').contains(document.activeElement)) renderLog(); }, 0); });
 
-/* ---------------- hospital capability ---------------- */
+/* ---------------- hospital capability (หัวข้อตาม MRMI course, Table III) ---------------- */
 const capDlg = $('#cap-dlg');
-const CAP_FIELDS = ['doctors', 'beds', 'units', 'heli', 'als', 'other'];
-function fillCap() {
-  const v = cap.hospital || {};
-  for (const f of CAP_FIELDS) {
-    const el = $('#cap-form').elements[f];
-    if (document.activeElement !== el) el.value = v[f] || '';
-  }
+const SPECIALTIES = ['Gen Surgery', 'Vasc Surg', 'Cardiac Surg', 'Neurosurg', 'Plastic/hand', 'Pediatr surg', 'Ort Surgery',
+  'Urology', 'Gyn/Obst', 'Otolaryngol', 'Ophtalm', 'Internal med', 'Pulm Med', 'Nephrol', 'Neurol', 'Rheumatol',
+  'Pediatr Med', 'Infection', 'Psychiatry', 'Anesthesiology', 'Emerg Med'];
+const COLS = ['wards', 'beds', 'sp', 'res', 'inh', 'home'];
+const SECTIONS = [
+  ['ed', 'Emergency department'], ['or', 'OR'], ['postop', 'Postoperative ward'], ['icu', 'ICU'],
+  ['burn', 'Burn Care Unit'], ['rad', 'Radiology'], ['heli', 'Helicopters'], ['preh', 'Prehospital teams'],
+  ['other', 'Other resources'],
+];
+const hosp = () => cap.hospital || {};
+function capRows() {
+  const saved = Array.isArray(hosp().table) ? hosp().table : [];
+  const byName = Object.fromEntries(saved.filter((r) => !r.custom).map((r) => [r.name, r]));
+  return [...SPECIALTIES.map((n) => ({ name: n, ...byName[n] })), ...saved.filter((r) => r.custom)];
 }
-$('#btn-cap').onclick = () => { fillCap(); capDlg.showModal(); };
-capDlg.addEventListener('click', (e) => { if (e.target === capDlg || e.target.closest('[data-close]')) capDlg.close(); });
-$('#cap-form').addEventListener('change', () => {
-  const v = Object.fromEntries(CAP_FIELDS.map((f) => [f, $('#cap-form').elements[f].value.trim()]));
+function renderCap() {
+  const h = hosp();
+  const cell = (r, k) => `<td><input data-k="${k}" value="${esc(r[k] || '')}" autocomplete="off"></td>`;
+  $('#cap-body').innerHTML = `
+    <div class="caphead">
+      <label>Hospital<input name="hname" value="${esc(h.name || '')}" autocomplete="off"></label>
+      <label>Total beds<input name="htotal" value="${esc(h.total || '')}" autocomplete="off"></label>
+    </div>
+    <div class="captable-wrap"><table class="captable">
+      <thead>
+        <tr><th rowspan="2">Specialty</th><th rowspan="2">Wards</th><th rowspan="2">Beds</th><th colspan="2">Doctors total</th><th colspan="2">Doctors on call</th><th rowspan="2"></th></tr>
+        <tr><th>Specialists</th><th>Residents</th><th>In hospital</th><th>At home</th></tr>
+      </thead>
+      <tbody>${capRows().map((r) => `<tr data-row ${r.custom ? 'data-custom' : ''}>
+        <td>${r.custom ? `<input data-k="name" value="${esc(r.name || '')}" placeholder="ชื่อแผนก" autocomplete="off">` : esc(r.name)}</td>
+        ${COLS.map((k) => cell(r, k)).join('')}
+        <td>${r.custom ? '<button type="button" class="btn ghost" data-delrow aria-label="ลบ">×</button>' : ''}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <button type="button" class="btn ghost" data-addrow>＋ เพิ่มแผนก</button>
+    ${SECTIONS.map(([k, l]) => `<label class="field">${l}<textarea name="s_${k}" rows="2">${esc(h.sec?.[k] || '')}</textarea></label>`).join('')}`;
+}
+function collectCap() {
+  const f = $('#cap-form');
+  const table = [...f.querySelectorAll('[data-row]')].map((tr) => {
+    const r = tr.hasAttribute('data-custom') ? { custom: true } : { name: tr.cells[0].textContent };
+    tr.querySelectorAll('input[data-k]').forEach((i) => { const v = i.value.trim(); if (v) r[i.dataset.k] = v; });
+    return r;
+  }).filter((r) => r.custom || COLS.some((k) => r[k]));
+  return {
+    name: f.elements.hname.value.trim(), total: f.elements.htotal.value.trim(), table,
+    sec: Object.fromEntries(SECTIONS.map(([k]) => [k, f.elements['s_' + k].value.trim()])),
+  };
+}
+let lastCap = '';
+function saveCap() {
+  const v = collectCap();
+  lastCap = JSON.stringify(v);
   cap = { ...cap, hospital: v };
   save(store.saveSettings({ hospital: v }));
-  toast('บันทึกศักยภาพ รพ. แล้ว');
+}
+// ข้อมูลจากเครื่องอื่น: วาดใหม่เมื่อไม่ได้พิมพ์อยู่
+function fillCap() {
+  if (!capDlg.open || JSON.stringify(cap.hospital || {}) === lastCap) return; // echo ของที่เพิ่งบันทึกเอง
+  if (document.activeElement?.closest?.('#cap-form') && document.activeElement.matches('input, textarea')) return;
+  renderCap();
+}
+$('#btn-cap').onclick = () => { renderCap(); capDlg.showModal(); };
+capDlg.addEventListener('click', (e) => {
+  if (e.target === capDlg || e.target.closest('[data-close]')) return capDlg.close();
+  if (e.target.closest('[data-addrow]')) {
+    saveCap();
+    cap.hospital.table.push({ custom: true });
+    renderCap();
+    $('#cap-form').querySelector('[data-custom]:last-of-type input')?.focus();
+    return;
+  }
+  const d = e.target.closest('[data-delrow]');
+  if (d) { d.closest('tr').remove(); saveCap(); toast('ลบแผนกแล้ว'); }
 });
+$('#cap-form').addEventListener('change', () => { saveCap(); toast('บันทึกศักยภาพ รพ. แล้ว'); });
 
 /* ---------------- segmented controls ---------------- */
 document.addEventListener('click', (e) => {
@@ -590,3 +649,5 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), 2200);
 }
+// Enter ในช่องตาราง = ไปช่องถัดไป ไม่ปิดหน้าต่าง
+$('#cap-form').addEventListener('submit', (e) => e.preventDefault());

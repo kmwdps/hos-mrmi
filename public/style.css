@@ -325,7 +325,7 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .logrow textarea { border-color: transparent; }
 .logrow textarea:focus { border-color: var(--line); }
 .tab.logtab { border-style: dashed; }
-#cap-form textarea { margin-top: 4px; }
+
 @media (max-width: 600px) {
   .logform { grid-template-columns: 1fr auto; }
   .logform textarea { grid-column: 1 / -1; }
@@ -336,3 +336,23 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 }
 .logrow { grid-template-columns: 150px 1fr auto; }
 @media (max-width: 600px) { .logrow { grid-template-columns: 132px 1fr; } }
+
+/* Hospital capability */
+dialog.wide { width: min(980px, 96vw); }
+.caphead { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.caphead label { display: grid; gap: 4px; font-weight: 600; }
+.caphead input, .captable input { font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); width: 100%; box-sizing: border-box; }
+.captable-wrap { overflow-x: auto; }
+.captable { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 15px; }
+.captable th { background: #f3f4f6; font-weight: 700; padding: 6px; border: 1px solid var(--line); font-size: 14px; }
+.captable td { border: 1px solid var(--line); padding: 2px; }
+.captable td:first-child { padding: 2px 8px; white-space: nowrap; font-weight: 600; min-width: 130px; }
+.captable td:nth-child(n+2):nth-child(-n+7) input { text-align: center; min-width: 56px; }
+.captable td:last-child { width: 36px; border: none; }
+.captable input { border-color: transparent; border-radius: 4px; }
+.captable input:focus { border-color: #93c5fd; outline: none; background: #eff6ff; }
+.captable tbody tr:nth-child(even) td:not(:last-child) { background: #fafafa; }
+#cap-form textarea { margin-top: 4px; }
+#cap-form > *, #cap-body { min-width: 0; }
+#cap-body { display: grid; gap: 14px; }
+@media (max-width: 600px) { .caphead { grid-template-columns: 1fr; } }

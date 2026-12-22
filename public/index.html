@@ -89,19 +89,14 @@
 
 
 <!-- HOSPITAL CAPABILITY -->
-<dialog id="cap-dlg">
+<dialog id="cap-dlg" class="wide">
   <form id="cap-form" method="dialog" class="sheet">
     <div class="sheet-head">
       <h2>ศักยภาพโรงพยาบาล</h2>
       <button type="button" class="btn ghost" data-close>ปิด</button>
     </div>
-    <p class="muted small">ทุกเครื่องเห็นเหมือนกัน · บันทึกอัตโนมัติเมื่อพิมพ์เสร็จ</p>
-    <label class="field">แพทย์ที่มี<textarea name="doctors" rows="3" placeholder="เช่น ER 3, GenSx 2, Ortho 1, Anes 2"></textarea></label>
-    <label class="field">เตียง<textarea name="beds" rows="2" placeholder="เช่น ER 10, Ward ว่างรวม 25"></textarea></label>
-    <label class="field">Unit พิเศษ<textarea name="units" rows="2" placeholder="เช่น Cath lab, Hemodialysis, CT 2 เครื่อง"></textarea></label>
-    <label class="field">Heli<textarea name="heli" rows="1" placeholder="เช่น พร้อม 1 ลำ / ไม่มี"></textarea></label>
-    <label class="field">ALS team<textarea name="als" rows="1" placeholder="เช่น 2 ทีม"></textarea></label>
-    <label class="field">อื่นๆ<textarea name="other" rows="2"></textarea></label>
+    <p class="muted small">ทุกเครื่องเห็นเหมือนกัน · บันทึกอัตโนมัติเมื่อพิมพ์เสร็จ · หัวข้อตาม MRMI Provider Course (Table III)</p>
+    <div id="cap-body"></div>
   </form>
 </dialog>
 
