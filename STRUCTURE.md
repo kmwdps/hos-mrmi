@@ -75,7 +75,7 @@ events/{PIN}/settings/capacity
 | summary counts | colour tiles and point × colour table = **MI only**; table has extra non-MI / Refer columns per point; free beds, cumulative OR and deaths count all kinds with an MI / non-MI split; non-MI / Refer also listed at bottom |
 | per-tab split | every point view shows `MI n · non-MI n` (OR/ICU inside the bed bar) |
 | ward sub-wards | `p.ward` ∈ WARDS (Ortho, GenSx, VasSx, CVT, NeuroSx, Plastic, UroSx, PedSx, OB-Gyn, ENT, Eye, Med, Ped) or null; set from the detail sheet dropdown while `loc==='ward'`; picking one appends a move `{from:'ward',to:'ward',ward}`; leaving Ward clears it |
-| bed capacity | settings doc keys: `or`, `icu`, `ward_<Name>` = max; `pre_<key>` = existing (non-drill) patients; used = pre + drill patients there; free = max − used |
+| bed capacity | settings doc keys: `or`, `postop`, `icu`, `ward_<Name>` = max; `pre_<key>` = existing (non-drill) patients; used = pre + drill patients there; free = max − used |
 | list order in a tab | newest arrival to that point (`locAt` desc) on top |
 | ER in / ER out (export) | time of first move into ER / time of the next move after it |
 

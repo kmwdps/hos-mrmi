@@ -313,3 +313,4 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .wbox .wpre { font-size: 12px; color: var(--muted); }
 .capbar .stepper { width: auto; }
 @media (max-width: 600px) { .capbar .stepper { width: 100%; } }
+.summary tbody th, .summary tbody td:first-child, .bedrow b { white-space: nowrap; }

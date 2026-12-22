@@ -4,6 +4,7 @@ const LOCS = [
   { id: 'triage', label: 'Triage' },
   { id: 'er', label: 'ER' },
   { id: 'or', label: 'OR' },
+  { id: 'postop', label: 'Post-op' },
   { id: 'icu', label: 'ICU' },
   { id: 'ward', label: 'Ward' },
   { id: 'dc', label: 'D/C' },
@@ -52,7 +53,7 @@ const countBy = (ps, fn) => {
   return LOCS.filter((l) => m[l.id]).map((l) => `<span><b>${m[l.id]}</b> ${l.label}</span>`).join('') || '<span class="muted">—</span>';
 };
 
-const CAP_LOCS = ['or', 'icu'];
+const CAP_LOCS = ['or', 'postop', 'icu'];
 const WARDS = ['Ortho', 'GenSx', 'VasSx', 'CVT', 'NeuroSx', 'Plastic', 'UroSx', 'PedSx', 'OB-Gyn', 'ENT', 'Eye', 'Med', 'Ped'];
 const wkey = (w) => 'ward_' + w; // key ใน settings/capacity
 let wardView = null; // วอร์ดที่กดเข้าไปดูใน tab Ward
