@@ -236,3 +236,6 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
   .det-head .no { width: 64px; height: 64px; font-size: 28px; }
   .timeline .ev { grid-template-columns: 90px 1fr; }
 }
+
+.stat .v .vsub { font-size: 18px; font-weight: 700; color: var(--muted); }
+.bedsplit { margin: -4px 0 4px 60px; }

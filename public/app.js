@@ -56,9 +56,13 @@ const CAP_LOCS = ['or', 'icu'];
 let cap = {}; // { or: 4, icu: 6 } แชร์ทุกเครื่องผ่าน settings/capacity
 function capInfo(id, all) {
   const max = Number(cap[id]) || 0;
-  const used = all.filter((p) => p.loc === id).length;
-  return { max, used, free: max - used };
+  const ps = all.filter((p) => p.loc === id);
+  return { max, used: ps.length, free: max - ps.length, ps };
 }
+// "MI 2 · non-MI 1" (Refer แสดงเมื่อมี)
+const kindSplit = (ps) => Object.entries(KINDS)
+  .map(([k, l]) => [l, ps.filter((p) => kindOf(p) === k).length])
+  .filter(([l, n], i) => i < 2 || n).map(([l, n]) => `${l} <b>${n}</b>`).join(' · ');
 const freeText = (c) => (c.free > 0 ? `ว่าง ${c.free}` : c.free === 0 ? 'เต็ม' : `เกิน ${-c.free}`);
 const freeCls = (c) => (c.free > 0 ? 'ok' : c.free === 0 ? 'full' : 'over');
 
@@ -134,7 +138,7 @@ function capBar(id, all) {
   const c = capInfo(id, all);
   return `<div class="capbar">
     <div class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : 'ยังไม่ตั้งจำนวนเตียง'}</div>
-    <div class="muted">${c.max ? `ใช้ ${c.used} / ${c.max} เตียง` : ''}</div>
+    <div class="muted">${c.max ? `ใช้ ${c.used} / ${c.max} เตียง` : ''}${c.used ? ` (${kindSplit(c.ps)})` : ''}</div>
     <div class="spacer"></div>
     <span class="stepper"><span class="muted">Max เตียง</span>
     <button class="btn" data-cap="${id}" data-d="-1" aria-label="ลด">−</button>
@@ -164,7 +168,7 @@ function renderSummary(everyone) {
   }).join('');
   const tot = [1, 2, 3, 4].map((t) => all.filter((p) => p.triage == t).length);
   const bySev = (a, b) => (a.triage - b.triage) || cmpNo(a.no, b.no);
-  const orPs = all.filter(wentOR).sort(bySev);
+  const orPs = everyone.filter(wentOR).sort(bySev); // OR แยก MI / non-MI จึงนับทุกประเภท
   const deadPs = all.filter(isDead).sort(bySev);
   const tiles = [1, 2, 3, 4].map((t) => {
     const ps = all.filter((p) => p.triage == t);
@@ -183,13 +187,15 @@ function renderSummary(everyone) {
       <div class="k">เตียงว่าง</div>
       ${CAP_LOCS.map((id) => { const c = capInfo(id, everyone); return `<div class="bedrow"><b>${LOC[id].label}</b>
         <span class="capnum ${c.max ? freeCls(c) : ''}">${c.max ? freeText(c) : '—'}</span>
-        <span class="muted">${c.max ? `ใช้ ${c.used}/${c.max}` : 'ตั้ง max ใน tab ' + LOC[id].label}</span></div>`; }).join('')}
+        <span class="muted">${c.max ? `ใช้ ${c.used}/${c.max}` : 'ตั้ง max ใน tab ' + LOC[id].label}</span></div>
+        ${c.used ? `<div class="muted small bedsplit">${kindSplit(c.ps)}</div>` : ''}`; }).join('')}
     </div>
     <div class="stat">
       <div class="k">ผ่าน OR (สะสม)</div>
       <div class="v">${orPs.length}</div>
+      <div class="by">${kindSplit(orPs)}</div>
       <div class="by"><span class="muted">ตอนนี้อยู่:</span>${countBy(orPs, (p) => p.loc)}</div>
-      <div class="pchips">${orPs.map((p) => pchip(p, ` <small>→ ${LOC[p.loc]?.label}</small>`)).join('')}</div>
+      <div class="pchips">${orPs.map((p) => pchip(p, ` <small>${kindOf(p) !== 'MI' ? KINDS[kindOf(p)] + ' ' : ''}→ ${LOC[p.loc]?.label}</small>`)).join('')}</div>
     </div>
     <div class="stat">
       <div class="k">เสียชีวิต</div>

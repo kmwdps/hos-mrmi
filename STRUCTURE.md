@@ -72,7 +72,7 @@ events/{PIN}/settings/capacity
 | dead (`isDead`) | `loc === "dead"` |
 | death location (`deathLoc`) | `deadLoc`, else `from` of the last move into dead, else `"triage"` |
 | free beds (`capInfo`) | `max - count(loc === id)`, counts **all** kinds |
-| summary counts | **MI only**; non-MI / Refer listed separately at bottom |
+| summary counts | **MI only**, except: free beds and cumulative OR count all kinds and show an MI / non-MI split; non-MI / Refer also listed separately at bottom |
 | ER in / ER out (export) | time of first move into ER / time of the next move after it |
 
 ## Security rules (summary)
