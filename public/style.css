@@ -107,6 +107,14 @@ main { padding: 14px 14px 110px; }
 .summary tfoot td { font-weight: 800; }
 .summary .z { color: #ccc; }
 
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+.tile { border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 2px; }
+.tile.tot { background: #fff; border: 1px solid var(--line); }
+.tile .tl { font-weight: 700; font-size: 17px; }
+.tile .tv { font-size: 48px; font-weight: 800; line-height: 1.05; }
+.tile .ts { font-size: 16px; opacity: .95; }
+@media (max-width: 700px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.locs button.dead:not(.cur) { border-color: #111; }
 .sum-wrap { display: grid; gap: 14px; align-items: start; }
 @media (min-width: 1000px) {
   .sum-wrap { grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); }

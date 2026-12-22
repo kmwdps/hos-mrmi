@@ -6,12 +6,11 @@ const LOCS = [
   { id: 'or', label: 'OR' },
   { id: 'icu', label: 'ICU' },
   { id: 'ward', label: 'Ward' },
-  { id: 'forensic', label: 'Forensic' },
   { id: 'dc', label: 'D/C' },
+  { id: 'dead', label: 'Dead' },
 ];
 const LOC = Object.fromEntries(LOCS.map((l) => [l.id, l]));
 const TRI = { 1: 'แดง', 2: 'เหลือง', 3: 'เขียว', 4: 'ดำ' };
-const DISPO = ['Admit Ward', 'Admit ICU', 'OR', 'Refer', 'D/C', 'Dead', 'Forensic'];
 const STATUS = {
   online: 'ออนไลน์', offline: 'ออฟไลน์ – sync เมื่อมีเน็ต', pending: 'กำลัง sync…',
   demo: 'DEMO (เครื่องนี้เท่านั้น)', error: 'เชื่อมต่อไม่ได้',
@@ -29,23 +28,11 @@ const ago = (ms) => {
 const cmpNo = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 const sexAge = (p) => [p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : '', p.age !== '' && p.age != null ? `${p.age} ปี` : ''].filter(Boolean).join(' · ') || '—';
 
-const DEAD_RE = /dead|เสียชีวิต|ตาย/i;
-const isDead = (p) => DEAD_RE.test(p.dispo || '');
+const isDead = (p) => p.loc === 'dead';
 const wentOR = (p) => p.moves.some((m, i) => i > 0 && m.to === 'or');
-// จุดที่เสียชีวิต: บันทึกตอนกด Dead; ถ้าไม่มี ใช้จุดล่าสุดที่ไม่ใช่ Forensic/D/C
-const deathLoc = (p) => p.deadLoc || [...p.moves].reverse().find((m) => !['forensic', 'dc'].includes(m.to))?.to || p.loc;
-function dispoPatch(p, v) {
-  const patch = { dispo: v };
-  const dead = DEAD_RE.test(v);
-  if (dead && !isDead(p)) {
-    patch.deadLoc = ['forensic', 'dc'].includes(p.loc) ? deathLoc({ ...p, deadLoc: null }) : p.loc;
-    patch.deadAt = Date.now();
-  } else if (!dead && isDead(p)) {
-    patch.deadLoc = null;
-    patch.deadAt = null;
-  }
-  return patch;
-}
+const seenER = (p) => p.moves.some((m, i) => i > 0 && m.to === 'er'); // ผ่าน ER = ตรวจแล้ว
+// จุดที่เสียชีวิต = จุดก่อนย้ายเข้า Dead (แก้ได้)
+const deathLoc = (p) => p.deadLoc || [...p.moves].reverse().find((m) => m.to === 'dead')?.from || 'triage';
 const pchip = (p, extra = '') => `<button class="pchip t${p.triage}" data-no="${esc(p.no)}">${esc(p.no)}${extra}</button>`;
 const countBy = (ps, fn) => {
   const m = {};
@@ -116,7 +103,7 @@ function render() {
 }
 
 function card(p) {
-  const sub = [p.dx && `Dx: ${esc(p.dx)}`, p.dispo && `→ ${esc(p.dispo)}`].filter(Boolean).join('  ');
+  const sub = [p.dx && `Dx: ${esc(p.dx)}`, isDead(p) && `เสียชีวิตที่ ${LOC[deathLoc(p)]?.label}`].filter(Boolean).join('  ');
   return `<button class="card" data-no="${esc(p.no)}">
     <div class="no t${p.triage}">${esc(p.no)}</div>
     <div class="body"><div class="meta">${esc(sexAge(p))}</div><div class="dx">${sub || '&nbsp;'}</div></div>
@@ -134,7 +121,14 @@ function renderSummary(all) {
   const bySev = (a, b) => (a.triage - b.triage) || cmpNo(a.no, b.no);
   const orPs = all.filter(wentOR).sort(bySev);
   const deadPs = all.filter(isDead).sort(bySev);
-  $('#main').innerHTML = `<div class="sum-wrap"><div class="summary"><table>
+  const tiles = [1, 2, 3, 4].map((t) => {
+    const ps = all.filter((p) => p.triage == t);
+    const seen = ps.filter(seenER).length;
+    return `<div class="tile t${t}"><div class="tl">${TRI[t]}</div><div class="tv">${ps.length}</div>
+      ${t < 4 ? `<div class="ts">ตรวจแล้ว <b>${seen}</b> · รอ <b>${ps.length - seen}</b></div>` : '<div class="ts">&nbsp;</div>'}</div>`;
+  }).join('');
+  $('#main').innerHTML = `<div class="tiles">${tiles}<div class="tile tot"><div class="tl">ทั้งหมด</div><div class="tv">${all.length}</div><div class="ts">ตรวจแล้ว <b>${all.filter(seenER).length}</b></div></div></div>
+  <div class="sum-wrap"><div class="summary"><table>
     <thead><tr><th>จุด</th>${[1, 2, 3, 4].map((t) => `<th class="t${t}">${TRI[t]}</th>`).join('')}<th>รวม</th></tr></thead>
     <tbody>${rows}</tbody>
     <tfoot><tr><td>รวม</td>${tot.map((n) => `<td>${n}</td>`).join('')}<td>${all.length}</td></tr></tfoot>
@@ -202,7 +196,7 @@ regForm.addEventListener('submit', (e) => {
   const at = fromInput(regForm.at.value) || Date.now();
   const p = {
     no, sex: segVal(regForm, 'sex'), age: regForm.age.value.trim(), triage,
-    loc: 'triage', locAt: at, dx: '', dispo: '',
+    loc: 'triage', locAt: at, dx: '',
     moves: [{ to: 'triage', at }], createdAt: Date.now(), updatedAt: Date.now(),
   };
   save(store.create(p));
@@ -235,7 +229,10 @@ function renderDetail() {
     </div>
 
     <div class="field">ย้ายไป
-      <div class="locs">${LOCS.map((l) => `<button data-move="${l.id}" class="${p.loc === l.id ? 'cur' : ''}" ${p.loc === l.id ? 'disabled' : ''}>${l.label}</button>`).join('')}</div>
+      <div class="locs">${LOCS.map((l) => `<button data-move="${l.id}" class="${p.loc === l.id ? 'cur' : ''} ${l.id === 'dead' ? 'dead' : ''}" ${p.loc === l.id ? 'disabled' : ''}>${l.label}</button>`).join('')}</div>
+      ${isDead(p) ? `<label class="row small">เสียชีวิตที่
+        <select id="dead-loc">${LOCS.filter((l) => !['dead', 'dc'].includes(l.id)).map((l) => `<option value="${l.id}" ${deathLoc(p) === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}</select>
+      </label>` : ''}
       <span class="row small muted">เวลาย้าย:
         <input id="move-at" type="datetime-local" value="${toInput(moveAt ?? Date.now())}" style="max-width:240px">
         ${moveAt ? '<button class="btn ghost" id="move-now">Now</button>' : '<span>(อัตโนมัติ = ตอนกด, แตะเพื่อแก้)</span>'}
@@ -243,14 +240,6 @@ function renderDetail() {
     </div>
 
     <label class="field">Dx <input id="dx" value="${esc(p.dx)}" placeholder="เติมทีหลังได้" autocomplete="off"></label>
-
-    <div class="field">Disposition
-      <div class="chips">${DISPO.map((d) => `<button data-dispo="${esc(d)}" class="${p.dispo === d ? 'on' : ''}">${esc(d)}</button>`).join('')}</div>
-      <input id="dispo" value="${esc(p.dispo)}" placeholder="หรือพิมพ์เอง" autocomplete="off">
-      ${isDead(p) ? `<label class="row small">เสียชีวิตที่
-        <select id="dead-loc">${LOCS.filter((l) => !['forensic', 'dc'].includes(l.id)).map((l) => `<option value="${l.id}" ${deathLoc(p) === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}</select>
-      </label>` : ''}
-    </div>
 
     <details>
       <summary>แก้ข้อมูล / Re-triage</summary>
@@ -281,12 +270,13 @@ detEl.addEventListener('click', (e) => {
   if (!t) return;
   if (t.dataset.move) {
     const at = moveAt ?? Date.now();
-    save(store.move(p.no, { from: p.loc, to: t.dataset.move, at }, { loc: t.dataset.move, locAt: at }));
+    const to = t.dataset.move;
+    const patch = { loc: to, locAt: at };
+    if (to === 'dead') { patch.deadLoc = p.loc; patch.deadAt = at; }
+    else if (isDead(p)) { patch.deadLoc = null; patch.deadAt = null; }
+    save(store.move(p.no, { from: p.loc, to, at }, patch));
     detDlg.close();
     toast(`#${p.no} → ${LOC[t.dataset.move].label}`);
-  } else if (t.dataset.dispo) {
-    const v = p.dispo === t.dataset.dispo ? '' : t.dataset.dispo;
-    save(store.update(p.no, dispoPatch(p, v)));
   } else if (t.dataset.tri) {
     save(store.update(p.no, { triage: Number(t.dataset.tri) }));
   } else if (t.dataset.sex) {
@@ -302,7 +292,6 @@ detEl.addEventListener('change', (e) => {
   if (!p) return;
   const t = e.target;
   if (t.id === 'dx') save(store.update(p.no, { dx: t.value.trim() }));
-  else if (t.id === 'dispo') save(store.update(p.no, dispoPatch(p, t.value.trim())));
   else if (t.id === 'dead-loc') save(store.update(p.no, { deadLoc: t.value }));
   else if (t.id === 'age') save(store.update(p.no, { age: t.value.trim() }));
   else if (t.id === 'move-at') moveAt = fromInput(t.value) || null;
@@ -330,11 +319,11 @@ function download(name, rows) {
 const stamp = () => toInput(Date.now()).replace(/[-:T]/g, '').slice(0, 12);
 const sorted = () => Object.values(patients).sort((a, b) => cmpNo(a.no, b.no));
 $('#exp-patients').onclick = () => {
-  const head = ['no', 'sex', 'age', 'triage', 'triage_color', 'current_location', 'dx', 'disposition', 'went_or', 'dead', 'death_location', 'arrival',
+  const head = ['no', 'sex', 'age', 'triage', 'triage_color', 'current_location', 'dx', 'seen_er', 'went_or', 'dead', 'death_location', 'arrival',
     ...LOCS.filter((l) => l.id !== 'triage').map((l) => `first_${l.id}`)];
   const rows = sorted().map((p) => {
     const first = (id) => p.moves.find((m, i) => i > 0 && m.to === id)?.at;
-    return [p.no, p.sex, p.age, p.triage, TRI[p.triage], LOC[p.loc]?.label, p.dx, p.dispo, wentOR(p) ? 1 : 0, isDead(p) ? 1 : 0, isDead(p) ? LOC[deathLoc(p)]?.label : '', iso(p.moves[0]?.at),
+    return [p.no, p.sex, p.age, p.triage, TRI[p.triage], LOC[p.loc]?.label, p.dx, seenER(p) ? 1 : 0, wentOR(p) ? 1 : 0, isDead(p) ? 1 : 0, isDead(p) ? LOC[deathLoc(p)]?.label : '', iso(p.moves[0]?.at),
       ...LOCS.filter((l) => l.id !== 'triage').map((l) => iso(first(l.id)))];
   });
   download(`mrmi-patients-${stamp()}.csv`, [head, ...rows]);
