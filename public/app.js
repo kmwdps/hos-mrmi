@@ -57,7 +57,7 @@ const countBy = (ps, fn) => {
 const CAP_LOCS = ['or', 'postop', 'icu', 'burn'];
 let logs = []; // บันทึกเหตุการณ์ [{id, at, text, createdAt}]
 // เหตุการณ์สำคัญ (ปุ่มลัดใน Log event) → สถานะแผนที่ tab บน และหน้า RMC
-const KEY_EVENTS = [['notify', 'รับแจ้งเหตุ'], ['hsg', 'จัดตั้ง HSG'], ['green', 'Green alert'], ['yellow', 'Yellow alert'], ['red', 'Red alert'], ['close', 'ปิดแผน']];
+const KEY_EVENTS = [['notify', 'รับแจ้งเหตุ'], ['hsg', 'จัดตั้ง HCG'], ['green', 'Green alert'], ['yellow', 'Yellow alert'], ['red', 'Red alert'], ['close', 'ปิดแผน']];
 // ไล่ตามเวลา: ปิดแผน = รีเซ็ต; หลังปิดแล้วกด alert/HSG ใหม่ = เปิดแผนใหม่ (ต้องตรงกับ rmc.js)
 function planStatus(list) {
   const ev = list.filter((e) => e.type).sort((a, b) => (a.at - b.at) || (a.createdAt - b.createdAt));
@@ -76,7 +76,7 @@ function planStatus(list) {
 function planChips(st) {
   if (!st) return '';
   if (st.closed) return '<span class="pchipst closed">ปิดแผน</span>';
-  return [st.hsg ? '<span class="pchipst hsg">HSG ✓</span>' : st.notify ? '<span class="pchipst notify">รับแจ้งเหตุ</span>' : '',
+  return [st.hsg ? '<span class="pchipst hsg">HCG ✓</span>' : st.notify ? '<span class="pchipst notify">รับแจ้งเหตุ</span>' : '',
     st.alert ? `<span class="pchipst a-${st.alert}">${st.alert[0].toUpperCase() + st.alert.slice(1)} alert</span>` : ''].join('');
 }
 let logAt = null; // เวลาในฟอร์ม log ที่ผู้ใช้แก้ (null = now)
@@ -164,8 +164,7 @@ function render() {
   });
   tabs.push(`<button class="tab ${tab === 'sum' ? 'on' : ''}" data-tab="sum"><span class="n">${all.length}</span><span class="l">สรุป</span><span class="dots"></span></button>`);
   tabs.push(`<button class="tab logtab ${tab === 'log' ? 'on' : ''}" data-tab="log"><span class="n">${logs.length}</span><span class="l">Log event</span><span class="dots"></span></button>`);
-  const ps0 = planStatus(logs);
-  if (ps0) tabs.unshift(`<button class="tab planst" data-tab="log" title="สถานะแผน (จาก Log event)">${planChips(ps0)}</button>`);
+  $('#plan-hdr').innerHTML = planChips(planStatus(logs)); // สถานะแผนที่หัวจอ ต่อจากชื่อ รพ.
   $('#tabs').innerHTML = tabs.join('');
 
   if (tab === 'log') return renderLog();
@@ -773,3 +772,6 @@ $('#btn-clear-all').onclick = async () => {
     afterClear('ลบข้อมูลทั้งหมดของ PIN นี้แล้ว');
   } catch (err) { console.error(err); toast('ลบไม่สำเร็จ: ' + (err.code || err.message)); }
 };
+
+// ให้แถบ tab ติดใต้หัวจอพอดี (หัวจอสูงขึ้นเมื่อมีสถานะแผนบนมือถือ)
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--hdr-h', e.target.offsetHeight + 'px')).observe($('header.top'));

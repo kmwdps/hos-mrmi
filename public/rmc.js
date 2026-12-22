@@ -33,7 +33,7 @@ function planStatus(list) {
 function planChips(st) {
   if (!st) return '<span class="muted small">ยังไม่มีสถานะแผน</span>';
   if (st.closed) return '<span class="pchipst closed">ปิดแผน</span>';
-  return [st.hsg ? '<span class="pchipst hsg">HSG ✓</span>' : st.notify ? '<span class="pchipst notify">รับแจ้งเหตุ</span>' : '',
+  return [st.hsg ? '<span class="pchipst hsg">HCG ✓</span>' : st.notify ? '<span class="pchipst notify">รับแจ้งเหตุ</span>' : '',
     st.alert ? `<span class="pchipst a-${st.alert}">${st.alert[0].toUpperCase() + st.alert.slice(1)} alert</span>` : ''].join(' ');
 }
 const kindOf = (p) => p.kind || 'MI';

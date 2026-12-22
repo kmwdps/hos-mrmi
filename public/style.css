@@ -415,3 +415,13 @@ dialog.wide { width: min(980px, 96vw); }
 .kev.k-close { background: #374151; color: #fff; border-color: #374151; }
 .kev-note { flex-basis: 100%; }
 .kev-note .pchipst { font-size: 12px; padding: 1px 8px; }
+
+.planhdr { display: flex; gap: 6px; align-items: center; flex-shrink: 0; cursor: default; }
+.planhdr:empty { display: none; }
+@media (max-width: 600px) { .planhdr .pchipst { font-size: 11px; padding: 2px 6px; } .planhdr { gap: 3px; } }
+/* มือถือ: สถานะแผนขึ้นบรรทัดที่ 2 ของหัวจอ; tab ติดใต้หัวจอตามความสูงจริง */
+.tabs { top: var(--hdr-h, 61px) !important; }
+@media (max-width: 600px) {
+  .top { flex-wrap: wrap; }
+  .planhdr { order: 10; flex-basis: 100%; }
+}
