@@ -510,10 +510,12 @@ regForm.addEventListener('submit', (e) => {
 /* ---------------- detail ---------------- */
 const detDlg = $('#det-dlg');
 let moveAt = null; // เวลาที่จะใช้ตอนย้าย (default = ตอนกด)
+let pickTo = null; // ปลายทางที่เลือกไว้ (ต้องกดปุ่ม "ย้าย" อีกครั้ง กันมือโดน)
 
 function openDetail(no) {
   openNo = no;
   moveAt = null;
+  pickTo = null;
   renderDetail();
   detDlg.showModal();
 }
@@ -531,7 +533,8 @@ function renderDetail() {
     </div>
 
     <div class="field">ย้ายไป
-      <div class="locs">${LOCS.map((l) => `<button data-move="${l.id}" class="${p.loc === l.id ? 'cur' : ''} ${l.id === 'dead' ? 'dead' : ''}" ${p.loc === l.id ? 'disabled' : ''}>${l.label}</button>`).join('')}</div>
+      <div class="locs">${LOCS.map((l) => `<button data-pick="${l.id}" class="${p.loc === l.id ? 'cur' : ''} ${l.id === 'dead' ? 'dead' : ''} ${pickTo === l.id ? 'pick' : ''}" ${p.loc === l.id ? 'disabled' : ''}>${l.label}</button>`).join('')}
+        <button id="move-go" class="go" ${pickTo && pickTo !== p.loc ? '' : 'disabled'}>${pickTo && pickTo !== p.loc ? `ย้าย → ${LOC[pickTo].label}` : 'ย้าย'}</button></div>
       ${p.loc === 'ward' ? `<label class="row wardsel">วอร์ด
         <select id="ward-sel"><option value="">— ไม่ระบุ (Ward) —</option>${WARDS.map((w) => `<option ${p.ward === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
       </label>` : ''}
@@ -578,9 +581,14 @@ detEl.addEventListener('click', (e) => {
   if (!p) return;
   const t = e.target.closest('button');
   if (!t) return;
-  if (t.dataset.move) {
+  if (t.dataset.pick) {
+    pickTo = pickTo === t.dataset.pick ? null : t.dataset.pick; // แตะซ้ำ = ยกเลิกเลือก
+    renderDetail();
+  } else if (t.id === 'move-go') {
+    if (!pickTo || pickTo === p.loc) return;
     const at = moveAt ?? Date.now();
-    const to = t.dataset.move;
+    const to = pickTo;
+    pickTo = null;
     const patch = { loc: to, locAt: at };
     if (to === 'dead') { patch.deadLoc = p.loc; patch.deadAt = at; }
     else if (isDead(p)) { patch.deadLoc = null; patch.deadAt = null; }
@@ -593,7 +601,7 @@ detEl.addEventListener('click', (e) => {
     }
     save(store.move(p.no, { from: p.loc, to, at }, patch));
     detDlg.close();
-    toast(`#${p.no} → ${LOC[t.dataset.move].label}`);
+    toast(`#${p.no} → ${LOC[to].label}`);
   } else if (t.dataset.resv) {
     const id = t.dataset.resv, r = { ...(p.resv || {}) };
     if (r[id]) delete r[id]; else r[id] = Date.now();

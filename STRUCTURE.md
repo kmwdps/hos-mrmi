@@ -81,6 +81,7 @@ events/{PIN}/settings/capacity
 | Menu (header, far right) | ออก; **Clear Patient Data** (`store.clearPatients()`: patients only); **Clear All Data** (`store.clearAll()`: patients + log + settings docs incl. beds and capability). Both: confirm() then prompt() that must equal the PIN (`confirmTwice`) |
 | RMC page | `public/rmc.html` + `rmc.js` + `rmc.css`: read-only board for several PINs (saved in localStorage `mrmi-rmc-pins`), cross-hospital MI totals, one column per PIN. Has no edit UI but is NOT enforced by rules (anyone with a PIN can still write via the main app). Each column has a read-only "ศักยภาพ รพ." dialog showing only filled-in rows and sections. Counting rules and `hcRows()` are duplicated from app.js: keep them in sync. `store.js` initialises Firebase once (`initFirebase`) so several PINs can be open |
 | bed reservation | `p.resv = {or|postop|icu|burn: bookedAt}`; toggled in the detail sheet; free beds = max − existing − drill − reserved (app and RMC); moving into a point removes that booking; moving to Ward, D/C or Dead clears all bookings; reserved patients listed at the top of the OR/Post-op/ICU/Burn tab |
+| moving a patient | two steps: tap a destination (`pickTo`, highlighted; tap again to unpick), then the "ย้าย → X" button after Dead commits the move; avoids accidental moves |
 | list order in a tab | newest arrival to that point (`locAt` desc) on top |
 | ER in / ER out (export) | time of first move into ER / time of the next move after it |
 
