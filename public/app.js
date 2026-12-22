@@ -124,7 +124,7 @@ function render() {
   tabs.push(`<button class="tab ${tab === 'sum' ? 'on' : ''}" data-tab="sum"><span class="n">${all.length}</span><span class="l">สรุป</span><span class="dots"></span></button>`);
   $('#tabs').innerHTML = tabs.join('');
 
-  if (tab === 'sum') return renderSummary(all);
+  if (tab === 'sum') { renderSummary(all); return fitSummary(); }
 
   const ps = all.filter((p) => p.loc === tab)
     .sort((a, b) => (a.triage - b.triage) || (a.locAt - b.locAt) || cmpNo(a.no, b.no));
@@ -180,7 +180,7 @@ function renderSummary(everyone) {
   }).join('');
   $('#main').innerHTML = `<div class="tiles">${tiles}<div class="tile tot"><div class="tl">ทั้งหมด (MI)</div><div class="tv">${all.length}</div><div class="ts">ตรวจแล้ว <b>${all.filter(seenER).length}</b> · รอ <b>${all.length - all.filter(seenER).length}</b></div></div></div>
   <div class="sum-wrap"><div class="summary"><table>
-    <thead><tr><th>จุด</th>${[1, 2, 3, 4].map((t) => `<th class="t${t}">${TRI[t]}</th>`).join('')}<th>รวม MI</th>${others.map(({ l }) => `<th class="oth">${l}</th>`).join('')}</tr></thead>
+    <thead><tr><th>จุด</th>${[1, 2, 3, 4].map((t) => `<th class="t${t}">${TRI[t]}</th>`).join('')}<th class="nw">รวม MI</th>${others.map(({ l }) => `<th class="oth nw">${l}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody>
     <tfoot><tr><td>รวม</td>${tot.map((n) => `<td>${n}</td>`).join('')}<td>${all.length}</td>${others.map(({ ps: o }) => `<td class="oth">${o.length}</td>`).join('')}</tr></tfoot>
   </table></div>
@@ -199,6 +199,9 @@ function renderSummary(everyone) {
       <div class="by"><span class="muted">ตอนนี้อยู่:</span>${countBy(orPs, (p) => p.loc)}</div>
       <div class="pchips">${orPs.map((p) => pchip(p, ` <small>${kindOf(p) !== 'MI' ? KINDS[kindOf(p)] + ' ' : ''}→ ${LOC[p.loc]?.label}</small>`)).join('')}</div>
     </div>
+
+  </div>
+  <div class="others">
     <div class="stat">
       <div class="k">เสียชีวิต</div>
       <div class="v">${deadPs.length}</div>
@@ -206,16 +209,23 @@ function renderSummary(everyone) {
       <div class="by"><span class="muted">เสียชีวิตที่:</span>${countBy(deadPs, deathLoc)}</div>
       <div class="pchips">${deadPs.map((p) => pchip(p, ` <small>${kindOf(p) !== 'MI' ? KINDS[kindOf(p)] + ' ' : ''}@ ${LOC[deathLoc(p)]?.label}</small>`)).join('')}</div>
     </div>
-  </div></div>
-  <div class="others">
     <div class="k">เคสอื่น (ไม่นับในยอด MI ด้านบน)</div>
     <div class="others-grid">${others.map(({ l, ps }) => `<div class="stat">
-      <div class="k">${l}</div><div class="v">${ps.length}</div>
+      <div class="k">${l} <span class="vin">${ps.length}</span></div>
       <div class="by"><span class="muted">ตอนนี้อยู่:</span>${countBy(ps, (p) => p.loc)}</div>
       <div class="pchips">${ps.map((p) => pchip(p, ` <small>→ ${LOC[p.loc]?.label}</small>`)).join('')}</div>
     </div>`).join('')}</div>
-  </div>`;
+  </div></div>`;
 }
+
+// จอกว้าง: ให้หน้าสรุปพอดีจอ คอลัมน์ไหนยาวเกินเลื่อนในคอลัมน์เอง
+function fitSummary() {
+  const w = document.querySelector('.sum-wrap');
+  if (!w) return;
+  if (innerWidth < 1000) { w.style.height = ''; return; }
+  w.style.height = Math.max(240, innerHeight - w.getBoundingClientRect().top - window.scrollY - 18) + 'px';
+}
+addEventListener('resize', fitSummary);
 
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');

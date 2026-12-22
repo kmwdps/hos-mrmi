@@ -244,3 +244,50 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .summary .oth { background: #f5f3ff; color: #3730a3; font-size: 17px; }
 .summary th.oth { font-size: 15px; }
 @media (max-width: 600px) { .summary .oth { font-size: 14px; } .summary th.oth { font-size: 12px; } }
+
+/* ---------- จอกว้าง (iPad แนวนอน / คอม): หน้าสรุปอยู่ในจอเดียว ---------- */
+@media (min-width: 1000px) {
+  .tiles { gap: 8px; margin-bottom: 10px; }
+  .tile { padding: 8px 12px; }
+  .tile .tl { font-size: 15px; }
+  .tile .tv { font-size: 34px; }
+  .tile .ts { font-size: 14px; }
+  .sum-wrap { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .sum-wrap .stats { grid-template-columns: 1fr; margin-top: 0; gap: 8px; max-width: none; }
+  .summary { max-width: none; }
+  .summary table { font-size: 16px; }
+  .summary th, .summary td { padding: 6px 8px; }
+  .summary .oth { font-size: 15px; }
+  .stat { padding: 8px 12px; gap: 4px; }
+  .stat .k { font-size: 14px; }
+  .stat .v { font-size: 30px; }
+  .stat .by { font-size: 15px; gap: 2px 10px; }
+  .bedrow { font-size: 16px; }
+  .bedrow .capnum { font-size: 20px; }
+  .bedsplit { margin: -2px 0 2px 60px; }
+  .pchips { max-height: 64px; overflow-y: auto; gap: 4px; }
+  .pchip { padding: 3px 8px; font-size: 14px; }
+  .others { margin-top: 0; gap: 6px; }
+  .others > .k { font-size: 14px; }
+  .others-grid { grid-template-columns: 1fr; gap: 8px; }
+  main:has(.sum-wrap) { padding-bottom: 14px; }
+}
+
+.summary th.nw { white-space: nowrap; }
+@media (min-width: 1000px) { .summary th.oth { font-size: 13px; padding: 6px 4px; } }
+
+.vin { font-size: 24px; font-weight: 800; color: var(--ink); margin-left: 6px; }
+@media (min-width: 1000px) {
+  .tabs { padding: 6px 12px; }
+  .tab { padding: 5px 10px; }
+  .tab .n { font-size: 20px; }
+  .tab .dots { margin-top: 2px; }
+  .tile .tv { font-size: 30px; }
+  .sum-wrap > * { min-height: 0; max-height: 100%; overflow-y: auto; }
+  .sum-wrap { align-items: stretch; }
+  .sum-wrap > .summary { align-self: start; }
+  .others .stat .k { display: flex; align-items: baseline; }
+}
+
+@media (min-width: 1000px) { .sum-wrap .stats, .sum-wrap .others { align-content: start; } }
+@media (min-width: 1000px) { .sum-wrap .others { padding-bottom: 72px; } }
