@@ -518,6 +518,7 @@ const segVal = (form, name) => form.querySelector(`.seg[data-name="${name}"] but
 /* ---------------- register ---------------- */
 const regDlg = $('#reg-dlg');
 const regForm = $('#reg-form');
+$('#reg-inc').insertAdjacentHTML('beforeend', INCIDENTS.map((x) => `<option>${x}</option>`).join(''));
 $('#fab').onclick = () => {
   regForm.reset();
   regForm.querySelectorAll('.seg button').forEach((b) => b.classList.remove('on'));
@@ -540,7 +541,7 @@ regForm.addEventListener('submit', (e) => {
   const at = fromInput(regForm.at.value) || Date.now();
   const p = {
     no, kind: segVal(regForm, 'kind') || 'MI', sex: segVal(regForm, 'sex'), age: regForm.age.value.trim(), triage,
-    loc: 'triage', locAt: at, dx: '',
+    loc: 'triage', locAt: at, dx: '', incident: regForm.incident.value || null,
     moves: [{ to: 'triage', at }], createdAt: Date.now(), updatedAt: Date.now(),
   };
   save(store.create(p));

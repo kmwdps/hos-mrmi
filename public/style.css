@@ -432,3 +432,6 @@ dialog.wide { width: min(980px, 96vw); }
 .bedrow b { min-width: 132px; }
 .bedsplit { margin-left: 144px !important; }
 .ibadge { display: inline-block; padding: 0 6px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 > .field { min-width: 0; }
+.row2 select { width: 100%; min-width: 0; }

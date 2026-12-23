@@ -83,7 +83,7 @@ events/{PIN}/settings/capacity
 | bed reservation | `p.resv = {or|postop|icu|burn: bookedAt}`; toggled in the detail sheet; free beds = max − existing − drill − reserved (app and RMC); moving into a point removes that booking; moving to Ward, D/C or Dead clears all bookings; reserved patients listed at the top of the OR/Post-op/ICU/Burn tab |
 | moving a patient | two steps: tap a destination (`pickTo`, highlighted; tap again to unpick), then the "ย้าย → X" button after Dead commits the move; avoids accidental moves |
 | burn units | `burn` = Burn (ETT) (original id kept for existing data), `burn2` = Burn (non-ETT); both are CAP_LOCS (max, existing, bookings) |
-| incident | `p.incident` ∈ INCIDENTS (งานบอล, งานรำลึก, งานเฟส, รถใต้ดิน) or empty; chosen in the patient sheet, shown as a badge on the card, exported as the เหตุการณ์ column |
+| incident | `p.incident` ∈ INCIDENTS (งานบอล, งานรำลึก, งานเฟส, รถใต้ดิน) or empty; chosen in the register form (next to age) or later in the patient sheet, shown as a badge on the card, exported as the เหตุการณ์ column |
 | plan status | key-event buttons in the Log event tab (รับแจ้งเหตุ, จัดตั้ง HCG, Green/Yellow/Red alert, ปิดแผน) add a log entry with `type` ∈ notify/hsg/green/yellow/red/close; `planStatus(logs)` replays typed entries by time: close resets, a later alert/HSG reopens; shown in the header after the hospital name (second header line on phones; `--hdr-h` keeps the sticky tabs below it) and in each RMC column. The HCG event's type key is `hsg` (label renamed after launch). `planStatus` is duplicated in rmc.js |
 | list order in a tab | newest arrival to that point (`locAt` desc) on top |
 | ER in / ER out (export) | time of first move into ER / time of the next move after it |
