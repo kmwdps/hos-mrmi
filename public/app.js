@@ -6,7 +6,8 @@ const LOCS = [
   { id: 'or', label: 'OR' },
   { id: 'postop', label: 'Post-op' },
   { id: 'icu', label: 'ICU' },
-  { id: 'burn', label: 'Burn unit' },
+  { id: 'burn', label: 'Burn (ETT)' },   // id เดิม 'burn' = Burn unit (ETT)
+  { id: 'burn2', label: 'Burn (non-ETT)' },
   { id: 'ward', label: 'Ward' },
   { id: 'dc', label: 'D/C' },
   { id: 'dead', label: 'Dead' },
@@ -54,7 +55,9 @@ const countBy = (ps, fn) => {
   return LOCS.filter((l) => m[l.id]).map((l) => `<span><b>${m[l.id]}</b> ${l.label}</span>`).join('') || '<span class="muted">—</span>';
 };
 
-const CAP_LOCS = ['or', 'postop', 'icu', 'burn'];
+const CAP_LOCS = ['or', 'postop', 'icu', 'burn', 'burn2'];
+// เหตุการณ์ที่คนไข้มาจาก (เลือกใน sheet คนไข้ ว่างได้)
+const INCIDENTS = ['งานบอล', 'งานรำลึก', 'งานเฟส', 'รถใต้ดิน'];
 let logs = []; // บันทึกเหตุการณ์ [{id, at, text, createdAt}]
 // เหตุการณ์สำคัญ (ปุ่มลัดใน Log event) → สถานะแผนที่ tab บน และหน้า RMC
 const KEY_EVENTS = [['notify', 'รับแจ้งเหตุ'], ['hsg', 'จัดตั้ง HCG'], ['green', 'Green alert'], ['yellow', 'Yellow alert'], ['red', 'Red alert'], ['close', 'ปิดแผน']];
@@ -228,7 +231,7 @@ function capBar(id, label, c) {
 
 function card(p) {
   const rv = resvOf(p);
-  const sub = [p.dx && `Dx: ${esc(p.dx)}`, isDead(p) && `เสียชีวิตที่ ${LOC[deathLoc(p)]?.label}`].filter(Boolean).join('  ');
+  const sub = [p.incident && `<span class="ibadge">${esc(p.incident)}</span>`, p.dx && `Dx: ${esc(p.dx)}`, isDead(p) && `เสียชีวิตที่ ${LOC[deathLoc(p)]?.label}`].filter(Boolean).join('  ');
   const rb = rv.length ? `<span class="rbadge">จอง ${rv.map((id) => LOC[id].label).join(', ')}</span> ` : '';
   const here = tab !== p.loc ? `<span class="muted">@ ${esc(locLabel(p))}</span> ` : '';
   return `<button class="card" data-no="${esc(p.no)}">
@@ -590,6 +593,7 @@ function renderDetail() {
       <div class="locs resvbtns">${CAP_LOCS.map((id) => `<button data-resv="${id}" class="${hasResv(p, id) ? 'on' : ''}" ${p.loc === id || ['dead', 'dc'].includes(p.loc) ? 'disabled' : ''}>${hasResv(p, id) ? '✓ จอง ' : ''}${LOC[id].label}${hasResv(p, id) ? ` <small>${hhmm(p.resv[id])}</small>` : ''}</button>`).join('')}</div>
     </div>
 
+    <label class="field">เหตุการณ์ <select id="inc-sel"><option value="">— ยังไม่เลือก —</option>${INCIDENTS.map((x) => `<option ${p.incident === x ? 'selected' : ''}>${x}</option>`).join('')}${p.incident && !INCIDENTS.includes(p.incident) ? `<option selected>${esc(p.incident)}</option>` : ''}</select></label>
     <label class="field">Dx <input id="dx" value="${esc(p.dx)}" placeholder="เติมทีหลังได้" autocomplete="off"></label>
 
     <details>
@@ -663,6 +667,7 @@ detEl.addEventListener('change', (e) => {
   if (!p) return;
   const t = e.target;
   if (t.id === 'dx') save(store.update(p.no, { dx: t.value.trim() }));
+  else if (t.id === 'inc-sel') save(store.update(p.no, { incident: t.value || null }));
   else if (t.id === 'dead-loc') save(store.update(p.no, { deadLoc: t.value }));
   else if (t.id === 'ward-sel') {
     const w = t.value || null;
@@ -697,12 +702,12 @@ function download(name, rows) {
 const hm = (ms) => (ms ? toInput(ms) : '');
 // 1 แถว/เคส: สี, มากี่โมง, เข้า-ออก ER, ไปไหนมาบ้าง
 function exportLog() {
-  const head = ['No', 'ประเภท', 'สี', 'เพศ', 'อายุ', 'Dx', 'มาถึง', 'เข้า ER', 'ออก ER', 'ผ่าน OR', 'ตอนนี้อยู่', 'วอร์ด', 'เสียชีวิตที่', 'เส้นทาง'];
+  const head = ['No', 'ประเภท', 'เหตุการณ์', 'สี', 'เพศ', 'อายุ', 'Dx', 'มาถึง', 'เข้า ER', 'ออก ER', 'ผ่าน OR', 'ตอนนี้อยู่', 'วอร์ด', 'เสียชีวิตที่', 'เส้นทาง'];
   const rows = Object.values(patients).sort((a, b) => cmpNo(a.no, b.no)).map((p) => {
     const iEr = p.moves.findIndex((m, i) => i > 0 && m.to === 'er');
     const route = p.moves.map((m) => `${moveLabel(m)} ${hm(m.at)}`).join(' → ');
     const lastWard = [...p.moves].reverse().find((m) => m.ward)?.ward || '';
-    return [p.no, KINDS[kindOf(p)], TRI[p.triage], p.sex, p.age, p.dx, hm(p.moves[0]?.at),
+    return [p.no, KINDS[kindOf(p)], p.incident || '', TRI[p.triage], p.sex, p.age, p.dx, hm(p.moves[0]?.at),
       iEr > 0 ? hm(p.moves[iEr].at) : '', iEr > 0 ? hm(p.moves[iEr + 1]?.at) : '',
       wentOR(p) ? 'Y' : '', LOC[p.loc]?.label, lastWard, isDead(p) ? LOC[deathLoc(p)]?.label : '', route];
   });

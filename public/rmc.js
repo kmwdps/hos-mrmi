@@ -9,10 +9,10 @@ const hm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(
 
 const LOCS = [
   ['triage', 'Triage'], ['er', 'ER'], ['or', 'OR'], ['postop', 'Post-op'], ['icu', 'ICU'],
-  ['burn', 'Burn unit'], ['ward', 'Ward'], ['dc', 'D/C'], ['dead', 'Dead'],
+  ['burn', 'Burn (ETT)'], ['burn2', 'Burn (non-ETT)'], ['ward', 'Ward'], ['dc', 'D/C'], ['dead', 'Dead'],
 ];
 const LABEL = Object.fromEntries(LOCS);
-const CAP_LOCS = ['or', 'postop', 'icu', 'burn'];
+const CAP_LOCS = ['or', 'postop', 'icu', 'burn', 'burn2'];
 const WARDS = ['Ortho', 'GenSx', 'VasSx', 'CVT', 'NeuroSx', 'Plastic', 'UroSx', 'PedSx', 'OB-Gyn', 'ENT', 'Eye', 'Med', 'Ped'];
 const TRI = [[1, 'แดง'], [2, 'เหลือง'], [3, 'เขียว'], [4, 'ดำ']];
 // สถานะแผนจาก Log event (ต้องตรงกับ planStatus ใน app.js)
